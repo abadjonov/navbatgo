@@ -38,7 +38,7 @@
 ### Vazifalar (8 ta commit)
 
 - [x] `chore: .gitignore, requirements.txt va .env.example qo‘shildi` — `.gitignore` (`.env`, `.venv/`, keshlar), `requirements.txt` (tasdiqlangan stek), `.env.example` (`README.md` §17 barcha o‘zgaruvchilar bilan).
-- [ ] `feat: config.py, exceptions.py, time.py va database.py sozlandi` — `app/core/config.py` (`pydantic-settings`), `app/core/exceptions.py` (`BusinessError`), `app/core/time.py` (`get_utc_now`), `app/core/database.py` (sync `Engine`, `SessionLocal`, `Base`, `get_db`).
+- [x] `feat: config.py, exceptions.py, time.py va database.py sozlandi` — `app/core/config.py` (`pydantic-settings`), `app/core/exceptions.py` (`BusinessError`), `app/core/time.py` (`get_utc_now`), `app/core/database.py` (sync `Engine`, `SessionLocal`, `Base`, `get_db`).
 - [ ] `feat: FastAPI ilovasi, CORS, BusinessError handler va /health qo‘shildi` — `app/main.py` (`CORSMiddleware`, global `BusinessError` → `{"detail", "code"}` handler, `GET /health` → `{"status": "ok"}`).
 - [ ] `chore: Alembic sozlandi va env.py ulanishi tekshirildi` — `alembic.ini`, `alembic/env.py` (`settings.DATABASE_URL` va `Base.metadata` ga ulangan).
 - [ ] `feat: User modeli va boshlang‘ich Alembic migratsiyasi qo‘shildi` — `app/models/user.py` (`UserRole`, `telegram_chat_id`, `telegram_link_token`, `DateTime(timezone=True)`), `app/models/__init__.py`, `alembic/versions/...`.
