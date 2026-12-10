@@ -47,3 +47,8 @@ class User(Base):
         server_default=func.now(),
         nullable=False,
     )
+
+    @property
+    def telegram_linked(self) -> bool:
+        """Foydalanuvchi Telegram hisobini bog‘lagan-bog‘lamaganini qaytaradi."""
+        return self.telegram_chat_id is not None
