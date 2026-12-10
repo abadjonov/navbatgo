@@ -40,7 +40,7 @@
 - [x] `chore: .gitignore, requirements.txt va .env.example qo‘shildi` — `.gitignore` (`.env`, `.venv/`, keshlar), `requirements.txt` (tasdiqlangan stek), `.env.example` (`README.md` §17 barcha o‘zgaruvchilar bilan).
 - [x] `feat: config.py, exceptions.py, time.py va database.py sozlandi` — `app/core/config.py` (`pydantic-settings`), `app/core/exceptions.py` (`BusinessError`), `app/core/time.py` (`get_utc_now`), `app/core/database.py` (sync `Engine`, `SessionLocal`, `Base`, `get_db`).
 - [x] `feat: FastAPI ilovasi, CORS, BusinessError handler va /health qo‘shildi` — `app/main.py` (`CORSMiddleware`, global `BusinessError` → `{"detail", "code"}` handler, `GET /health` → `{"status": "ok"}`).
-- [ ] `chore: Alembic sozlandi va env.py ulanishi tekshirildi` — `alembic.ini`, `alembic/env.py` (`settings.DATABASE_URL` va `Base.metadata` ga ulangan).
+- [x] `chore: Alembic sozlandi va env.py ulanishi tekshirildi` — `alembic.ini`, `alembic/env.py` (`settings.DATABASE_URL` va `Base.metadata` ga ulangan).
 - [ ] `feat: User modeli va boshlang‘ich Alembic migratsiyasi qo‘shildi` — `app/models/user.py` (`UserRole`, `telegram_chat_id`, `telegram_link_token`, `DateTime(timezone=True)`), `app/models/__init__.py`, `alembic/versions/...`.
 - [ ] `feat: parol hash (pwdlib[argon2]) va JWT (PyJWT) moduli yozildi` — `app/core/security.py` (parol hash/tekshirish, access va refresh token yaratish/dekodlash, `type` tekshiruvi).
 - [ ] `feat: Auth sxemalari, deps.py va /api/v1/auth endpointlari qo‘shildi` — `app/schemas/auth.py`, `app/schemas/user.py` (`UserCreate`, `UserUpdate`, `UserRead`), `app/api/deps.py` (`OAuth2PasswordBearer`, `get_current_user`, `require_role`), `app/api/v1/auth.py` (`register`, `login`, `refresh`, `GET/PATCH /me`).
