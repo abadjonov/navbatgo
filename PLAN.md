@@ -44,7 +44,7 @@
 - [x] `feat: User modeli va boshlang‘ich Alembic migratsiyasi qo‘shildi` — `app/models/user.py` (`UserRole`, `telegram_chat_id`, `telegram_link_token`, `DateTime(timezone=True)`), `app/models/__init__.py`, `alembic/versions/...`.
 - [x] `feat: parol hash (pwdlib[argon2]) va JWT (PyJWT) moduli yozildi` — `app/core/security.py` (parol hash/tekshirish, access va refresh token yaratish/dekodlash, `type` tekshiruvi).
 - [x] `feat: Auth sxemalari, deps.py va /api/v1/auth endpointlari qo‘shildi` — `app/schemas/auth.py`, `app/schemas/user.py` (`UserCreate`, `UserUpdate`, `UserRead`), `app/api/deps.py` (`OAuth2PasswordBearer`, `get_current_user`, `require_role`), `app/api/v1/auth.py` (`register`, `login`, `refresh`, `GET/PATCH /me`).
-- [ ] `test: conftest.py test muhiti va Auth majburiy testlari yozildi` — `tests/conftest.py` (`TEST_DATABASE_URL`, `dependency_overrides`, standart fixture’lar), `tests/test_auth.py` (§19 dagi 5 ta majburiy holat).
+- [x] `test: conftest.py test muhiti va Auth majburiy testlari yozildi` — `tests/conftest.py` (`TEST_DATABASE_URL`, `dependency_overrides`, standart fixture’lar), `tests/test_auth.py` (§19 dagi 5 ta majburiy holat).
 
 **Kun yakuni tekshiruvi:** `alembic upgrade head` · `ruff check .` · `pytest tests/test_auth.py -v` · Swagger `/docs` da “Authorize” tekshiruvi → `main` ga merge.
 
