@@ -1,12 +1,18 @@
 """Foydalanuvchi (User) SQLAlchemy ORM modeli va rollar Enum’i."""
 
+from __future__ import annotations
+
 import enum
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Enum, String, func, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.provider import ServiceProvider
 
 
 class UserRole(str, enum.Enum):
@@ -46,6 +52,11 @@ class User(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    provider_profile: Mapped[ServiceProvider | None] = relationship(
+        back_populates="user",
+        uselist=False,
     )
 
     @property
