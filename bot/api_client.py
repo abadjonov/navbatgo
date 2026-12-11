@@ -3,10 +3,26 @@
 import logging
 
 import httpx
-
-from app.core.config import settings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
+
+
+class BotSettings(BaseSettings):
+    """Telegram bot jarayoni uchun mustaqil konfiguratsiya (DB va JWT talab qilmaydi)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    TELEGRAM_BOT_TOKEN: str = ""
+    BOT_API_SECRET: str = ""
+    BACKEND_API_URL: str = "http://localhost:8000/api/v1"
+
+
+bot_settings = BotSettings()
 
 
 async def confirm_telegram_link(token: str, chat_id: int) -> tuple[bool, int | None]:
@@ -14,8 +30,8 @@ async def confirm_telegram_link(token: str, chat_id: int) -> tuple[bool, int | N
 
     Qaytaradi: `(muvaffaqiyatli_mi, http_status_kodi)`.
     """
-    url = f"{settings.BACKEND_API_URL.rstrip('/')}/telegram/confirm"
-    headers = {"X-Bot-Secret": settings.BOT_API_SECRET}
+    url = f"{bot_settings.BACKEND_API_URL.rstrip('/')}/telegram/confirm"
+    headers = {"X-Bot-Secret": bot_settings.BOT_API_SECRET}
     payload = {"token": token, "chat_id": chat_id}
 
     try:

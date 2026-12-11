@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import Settings, normalize_postgres_url, settings
 from app.core.security import hash_password
 from app.core.time import get_timezone, get_utc_now
 from app.jobs.send_reminders import send_due_reminders
@@ -479,3 +479,41 @@ def test_bot_api_client_confirm_handles_success_and_errors(
 
     FakeAsyncClient.raise_error = True
     assert asyncio.run(bot_api_client.confirm_telegram_link("tok1", 123)) == (False, None)
+
+
+def test_render_config_database_url_and_bot_settings_isolation() -> None:
+    """Render `DATABASE_URL` prefiksini moslashtirish, `DEBUG=False`, CORS va `BotSettings` izolyatsiyasi."""
+    assert (
+        normalize_postgres_url("postgres://u:p@host:5432/navbatgo")
+        == "postgresql+psycopg://u:p@host:5432/navbatgo"
+    )
+    assert (
+        normalize_postgres_url("postgresql://u:p@host:5432/navbatgo")
+        == "postgresql+psycopg://u:p@host:5432/navbatgo"
+    )
+    assert (
+        normalize_postgres_url("postgresql+psycopg://u:p@host:5432/navbatgo")
+        == "postgresql+psycopg://u:p@host:5432/navbatgo"
+    )
+
+    prod_settings = Settings(
+        _env_file=None,
+        DATABASE_URL="postgres://u:p@render-db:5432/navbatgo",
+        JWT_SECRET_KEY="a" * 32,
+        CORS_ORIGINS="https://navbatgo.uz, https://app.navbatgo.uz ",
+    )
+    assert prod_settings.DATABASE_URL == "postgresql+psycopg://u:p@render-db:5432/navbatgo"
+    assert prod_settings.DEBUG is False
+    assert prod_settings.cors_origins_list == [
+        "https://navbatgo.uz",
+        "https://app.navbatgo.uz",
+    ]
+
+    # BotSettings DB va JWT o‘zgaruvchilarisiz ham mustaqil ishga tushadi (Render Worker)
+    isolated_bot = bot_api_client.BotSettings(
+        _env_file=None,
+        TELEGRAM_BOT_TOKEN="123:abc",
+        BOT_API_SECRET="secret",
+        BACKEND_API_URL="https://navbatgo-api.onrender.com/api/v1",
+    )
+    assert isolated_bot.BACKEND_API_URL == "https://navbatgo-api.onrender.com/api/v1"

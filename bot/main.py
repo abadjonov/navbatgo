@@ -5,7 +5,7 @@ import logging
 
 from aiogram import Bot, Dispatcher
 
-from app.core.config import settings
+from bot.api_client import bot_settings
 from bot.handlers import router
 
 logger = logging.getLogger(__name__)
@@ -17,10 +17,10 @@ async def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
-    if not settings.TELEGRAM_BOT_TOKEN:
+    if not bot_settings.TELEGRAM_BOT_TOKEN:
         raise RuntimeError("TELEGRAM_BOT_TOKEN muhit o‘zgaruvchisi belgilanmagan.")
 
-    bot = Bot(token=settings.TELEGRAM_BOT_TOKEN)
+    bot = Bot(token=bot_settings.TELEGRAM_BOT_TOKEN)
     dp = Dispatcher()
     dp.include_router(router)
 

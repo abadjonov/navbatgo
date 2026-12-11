@@ -1,6 +1,17 @@
 """Ilova konfiguratsiyasi (.env o‘zgaruvchilari)."""
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def normalize_postgres_url(url: str) -> str:
+    """Render/bulut platformalar bergan PostgreSQL URL’ni `psycopg` v3 drayveriga moslashtiradi."""
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return f"postgresql+psycopg://{cleaned.removeprefix('postgres://')}"
+    if cleaned.startswith("postgresql://"):
+        return f"postgresql+psycopg://{cleaned.removeprefix('postgresql://')}"
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -38,6 +49,14 @@ class Settings(BaseSettings):
 
     # Reminders
     REMINDER_MINUTES_BEFORE: int = 120
+
+    @field_validator("DATABASE_URL", "TEST_DATABASE_URL", mode="before")
+    @classmethod
+    def ensure_psycopg_driver(cls, value: object) -> object:
+        """`postgres://` va `postgresql://` prefikslarini `postgresql+psycopg://` ga aylantiradi."""
+        if isinstance(value, str) and value.strip():
+            return normalize_postgres_url(value)
+        return value
 
     @property
     def cors_origins_list(self) -> list[str]:
