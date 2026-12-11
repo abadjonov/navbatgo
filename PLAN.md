@@ -63,7 +63,7 @@
 - [x] `feat: xizmatlar sxemalari va provider xizmatlari CRUD endpointlari qo‘shildi` — `app/schemas/service.py`, `provider_service.py`, `GET/POST /provider/services`, `PATCH/DELETE /provider/services/{service_id}` (BR-2 egasi filtri, begona → `404`, BR-15 navbati bo‘lsa `409 service_has_appointments`).
 - [x] `feat: WorkingHours modeli va Alembic migratsiyasi qo‘shildi` — `app/models/working_hours.py` (`UniqueConstraint(provider_id, weekday)`, `weekday 0..6`), `alembic/versions/...`.
 - [x] `feat: haftalik ish vaqti sxemalari (BR-16) va GET/PUT /provider/working-hours qo‘shildi` — `app/schemas/working_hours.py` (7 ta kun, takrorsiz `weekday`, `end_time > start_time`), `provider_service.py`, `GET/PUT /provider/working-hours`.
-- [ ] `test: provider profili, xizmatlar va ish vaqti testlari yozildi` — `tests/test_provider.py` (§19 dagi 5 ta majburiy Provider holati: `409 profile_exists`, `400 profile_required`, `403`, begona xizmat `404`, `end_time <= start_time` `422`).
+- [x] `test: provider profili, xizmatlar va ish vaqti testlari yozildi` — `tests/test_provider.py` (§19 dagi 5 ta majburiy Provider holati: `409 profile_exists`, `400 profile_required`, `403`, begona xizmat `404`, `end_time <= start_time` `422`).
 
 **Kun yakuni tekshiruvi:** `alembic upgrade head` · `ruff check .` · `pytest -v` → `main` ga merge.
 

@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import create_access_token, hash_password
 from app.main import app
-from app.models import Base, User, UserRole
+from app.models import Base, ProviderCategory, Service, ServiceProvider, User, UserRole
 
 if not settings.TEST_DATABASE_URL:
     raise RuntimeError("TEST_DATABASE_URL muhit o‘zgaruvchisi belgilanmagan.")
@@ -94,6 +94,39 @@ def provider_user(db: Session) -> User:
     db.commit()
     db.refresh(user)
     return user
+
+
+@pytest.fixture()
+def provider_profile(db: Session, provider_user: User) -> ServiceProvider:
+    """Testlar uchun `provider_user` ga tegishli standart `ServiceProvider` profilini yaratadi."""
+    profile = ServiceProvider(
+        user_id=provider_user.id,
+        business_name="Barber Aziz",
+        category=ProviderCategory.BARBERSHOP,
+        description="Erkaklar sartaroshxonasi.",
+        address="Toshkent, Chilonzor 9-kvartal, 12-uy",
+        phone_number="+998901112233",
+    )
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
+@pytest.fixture()
+def service(db: Session, provider_profile: ServiceProvider) -> Service:
+    """Testlar uchun `provider_profile` ga tegishli standart faol `Service` yaratadi."""
+    svc = Service(
+        provider_id=provider_profile.id,
+        name="Soch olish",
+        description="Klassik soch turmagi",
+        price=80000,
+        duration_minutes=30,
+    )
+    db.add(svc)
+    db.commit()
+    db.refresh(svc)
+    return svc
 
 
 @pytest.fixture()
