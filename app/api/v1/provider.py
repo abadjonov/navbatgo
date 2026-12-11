@@ -1,20 +1,23 @@
 """Provider kabineti (`/api/v1/provider`) endpointlari."""
 
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_provider, require_role
 from app.core.database import get_db
 from app.models.provider import ServiceProvider
 from app.models.service import Service
+from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
+from app.schemas.time_slot import TimeSlotCreate, TimeSlotRead, TimeSlotUpdate
 from app.schemas.working_hours import WorkingHoursRead, WorkingHoursUpdate
-from app.services import provider_service
+from app.services import provider_service, slot_service
 
 router = APIRouter(prefix="/provider", tags=["Provider"])
 
@@ -212,3 +215,111 @@ def put_provider_working_hours(
 ) -> list[WorkingHours]:
     """Provider’ning 7 kunlik ish vaqtini saqlaydi."""
     return provider_service.upsert_working_hours(db, provider, data)
+
+
+@router.get(
+    "/slots",
+    response_model=list[TimeSlotRead],
+    summary="O‘z slotlari ro‘yxati",
+    description="Provider’ning o‘z vaqt slotlarini sana oralig‘i va status bo‘yicha qaytaradi.",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+    },
+)
+def list_provider_slots(
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+    slot_status: Annotated[SlotStatus | None, Query(alias="status")] = None,
+) -> list[TimeSlot]:
+    """Provider’ning o‘z slotlarini filtrlab qaytaradi."""
+    return slot_service.list_provider_slots(
+        db,
+        provider,
+        date_from=date_from,
+        date_to=date_to,
+        slot_status=slot_status,
+    )
+
+
+@router.post(
+    "/slots",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TimeSlotRead,
+    summary="Bitta slotni qo‘lda yaratish",
+    description="Kelajakdagi bitta slotni kesishish tekshiruvi (BR-13) bilan yaratadi.",
+    responses={
+        400: {"description": "Profil yo‘q (`profile_required`) yoki o‘tgan vaqt (`slot_in_past`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        409: {"description": "Mavjud slot bilan kesishadi (`slot_overlap`)."},
+        422: {"description": "Timezone’siz yoki noto‘g‘ri vaqt oralig‘i."},
+    },
+)
+def create_provider_slot(
+    data: TimeSlotCreate,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> TimeSlot:
+    """Provider uchun bitta slot yaratadi."""
+    return slot_service.create_slot(db, provider, data)
+
+
+@router.patch(
+    "/slots/{slot_id}",
+    response_model=TimeSlotRead,
+    summary="Slotni bloklash yoki blokdan chiqarish",
+    description="Bo‘sh slotni `blocked`, bloklangan slotni `available` holatiga o‘tkazadi (`booked` → `409 slot_booked`).",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        404: {"description": "Slot topilmadi."},
+        409: {"description": "Band qilingan slotni o‘zgartirib bo‘lmaydi (`slot_booked`)."},
+    },
+)
+def update_provider_slot(
+    slot_id: int,
+    data: TimeSlotUpdate,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> TimeSlot:
+    """Provider’ning o‘z slotini bloklaydi yoki ochadi."""
+    slot = slot_service.update_slot_status(db, provider, slot_id, data)
+    if slot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Slot topilmadi.",
+        )
+    return slot
+
+
+@router.delete(
+    "/slots/{slot_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Slotni o‘chirish",
+    description="O‘z slotini o‘chiradi (`booked` bo‘lsa `409 slot_booked`, BR-14).",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        404: {"description": "Slot topilmadi."},
+        409: {"description": "Band qilingan slotni o‘chirib bo‘lmaydi (`slot_booked`)."},
+    },
+)
+def delete_provider_slot(
+    slot_id: int,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Provider’ning o‘z slotini o‘chiradi."""
+    deleted = slot_service.delete_slot(db, provider, slot_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Slot topilmadi.",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
