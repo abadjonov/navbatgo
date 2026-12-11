@@ -1,4 +1,4 @@
-"""Navbat band qilish va boshqarish biznes logika servisi (`booking_service.py`)."""
+"""Navbat band qilish va status mashinasi biznes logika servisi (`booking_service.py`)."""
 
 from datetime import timedelta
 
@@ -9,10 +9,47 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.exceptions import BusinessError
 from app.core.time import get_utc_now
 from app.models.appointment import Appointment, AppointmentStatus
+from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User
 from app.schemas.appointment import AppointmentCreate
+
+ALLOWED_TRANSITIONS: dict[AppointmentStatus, set[AppointmentStatus]] = {
+    AppointmentStatus.PENDING: {
+        AppointmentStatus.CONFIRMED,
+        AppointmentStatus.CANCELLED,
+    },
+    AppointmentStatus.CONFIRMED: {
+        AppointmentStatus.CANCELLED,
+        AppointmentStatus.COMPLETED,
+    },
+    AppointmentStatus.CANCELLED: set(),
+    AppointmentStatus.COMPLETED: set(),
+}
+
+
+def _ensure_transition(current: AppointmentStatus, target: AppointmentStatus) -> None:
+    """Navbat statusi o‘tishi `ALLOWED_TRANSITIONS` bo‘yicha ruxsat etilganini tekshiradi (BR-11)."""
+    if target not in ALLOWED_TRANSITIONS[current]:
+        raise BusinessError(
+            "invalid_status_transition",
+            "Navbatni bu holatga o‘tkazib bo‘lmaydi.",
+            409,
+        )
+
+
+def _load_appointment(db: Session, appointment_id: int) -> Appointment | None:
+    """Navbatni bog‘langan `provider`, `time_slot` va `client` bilan bitta so‘rovda yuklaydi."""
+    return db.scalar(
+        select(Appointment)
+        .options(
+            joinedload(Appointment.provider),
+            joinedload(Appointment.time_slot),
+            joinedload(Appointment.client),
+        )
+        .where(Appointment.id == appointment_id)
+    )
 
 
 def book(
@@ -99,11 +136,38 @@ def book(
             409,
         ) from exc
 
-    return db.scalar(
+    return _load_appointment(db, appointment.id)
+
+
+def confirm(
+    db: Session,
+    provider: ServiceProvider,
+    appointment_id: int,
+) -> Appointment | None:
+    """Provider o‘zining `pending` navbatini `confirmed` holatiga o‘tkazadi (BR-2, BR-11)."""
+    appointment = db.scalar(
         select(Appointment)
-        .options(
-            joinedload(Appointment.provider),
-            joinedload(Appointment.time_slot),
+        .where(
+            Appointment.id == appointment_id,
+            Appointment.provider_id == provider.id,
         )
-        .where(Appointment.id == appointment.id)
+        .with_for_update()
     )
+    if appointment is None:
+        return None
+
+    _ensure_transition(appointment.status, AppointmentStatus.CONFIRMED)
+
+    slot = db.get(TimeSlot, appointment.time_slot_id)
+    now = get_utc_now()
+    if slot is not None and slot.start_at <= now:
+        raise BusinessError(
+            "appointment_started",
+            "Boshlangan uchrashuvni tasdiqlab bo‘lmaydi.",
+            400,
+        )
+
+    appointment.status = AppointmentStatus.CONFIRMED
+    appointment.confirmed_at = now
+    db.commit()
+    return _load_appointment(db, appointment.id)

@@ -48,6 +48,17 @@ class AppointmentProviderSummary(BaseModel):
     phone_number: str
 
 
+class AppointmentClientSummary(BaseModel):
+    """Provider uchun navbat javobidagi mijoz ma’lumotlari."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    phone_number: str
+    email: str
+
+
 class AppointmentRead(BaseModel):
     """Navbat javob sxemasi (§12.8 va tarix maydonlari)."""
 
@@ -92,3 +103,9 @@ class AppointmentRead(BaseModel):
     cancelled_at: datetime | None = None
     cancelled_by: CancelledBy | None = None
     cancel_reason: str | None = None
+
+
+class ProviderAppointmentRead(AppointmentRead):
+    """Provider kabineti uchun mijoz ma’lumotlari bilan kengaytirilgan navbat sxemasi."""
+
+    client: AppointmentClientSummary

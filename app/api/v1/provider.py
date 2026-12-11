@@ -8,11 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_provider, require_role
 from app.core.database import get_db
+from app.models.appointment import Appointment
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
+from app.schemas.appointment import ProviderAppointmentRead
+from app.schemas.common import ErrorResponse
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
 from app.schemas.time_slot import (
@@ -23,7 +26,7 @@ from app.schemas.time_slot import (
     TimeSlotUpdate,
 )
 from app.schemas.working_hours import WorkingHoursRead, WorkingHoursUpdate
-from app.services import provider_service, slot_service
+from app.services import booking_service, provider_service, slot_service
 
 router = APIRouter(prefix="/provider", tags=["Provider"])
 
@@ -351,3 +354,37 @@ def delete_provider_slot(
             detail="Slot topilmadi.",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/appointments/{appointment_id}/confirm",
+    response_model=ProviderAppointmentRead,
+    summary="Navbatni tasdiqlash",
+    description="Provider o‘ziga tegishli `pending` navbatni `confirmed` holatiga o‘tkazadi (BR-2, BR-11).",
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "Profil yo‘q (`profile_required`) yoki uchrashuv boshlangan (`appointment_started`).",
+        },
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        404: {"description": "Navbat topilmadi."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Noto‘g‘ri status o‘tishi (`invalid_status_transition`).",
+        },
+    },
+)
+def confirm_provider_appointment(
+    appointment_id: int,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Appointment:
+    """Provider o‘z navbatini tasdiqlaydi."""
+    appointment = booking_service.confirm(db, provider, appointment_id)
+    if appointment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Navbat topilmadi.",
+        )
+    return appointment
