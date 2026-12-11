@@ -68,6 +68,27 @@ class TimeSlotRead(BaseModel):
     created_at: datetime
 
 
+class PublicTimeSlotRead(BaseModel):
+    """Ochiq katalogda mijozga ko‘rsatiladigan bo‘sh slot javob sxemasi (§12.7)."""
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 101,
+                    "start_at": "2026-12-07T09:00:00+05:00",
+                    "end_at": "2026-12-07T09:30:00+05:00",
+                }
+            ]
+        },
+    )
+
+    id: int
+    start_at: datetime
+    end_at: datetime
+
+
 class SlotGenerateRequest(BaseModel):
     """Ish vaqti asosida slotlar generatsiyasi (`POST /api/v1/provider/slots/generate`) kirish sxemasi."""
 

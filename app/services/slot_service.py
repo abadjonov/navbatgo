@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import BusinessError
 from app.core.time import get_timezone, get_utc_now
 from app.models.provider import ServiceProvider
+from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.working_hours import WorkingHours
 from app.schemas.time_slot import (
@@ -228,3 +229,49 @@ def generate_slots(
         db.commit()
 
     return SlotGenerateResponse(created=created, skipped=skipped)
+
+
+def list_public_slots(
+    db: Session,
+    provider: ServiceProvider,
+    target_date: date | None = None,
+    service_id: int | None = None,
+) -> list[TimeSlot] | None:
+    """Ochiq katalog uchun faqat bo‘sh (`available`) va kelajakdagi slotlarni qaytaradi (BR-4, BR-8)."""
+    stmt = select(TimeSlot).where(
+        TimeSlot.provider_id == provider.id,
+        TimeSlot.status == SlotStatus.AVAILABLE,
+        TimeSlot.start_at > get_utc_now(),
+    )
+
+    if target_date is not None:
+        tz = get_timezone()
+        day_start = datetime.combine(target_date, time.min, tzinfo=tz)
+        day_end = datetime.combine(target_date + timedelta(days=1), time.min, tzinfo=tz)
+        stmt = stmt.where(
+            TimeSlot.start_at >= day_start,
+            TimeSlot.start_at < day_end,
+        )
+
+    if service_id is not None:
+        service = db.scalar(select(Service).where(Service.id == service_id))
+        if service is None:
+            return None
+        if service.provider_id != provider.id:
+            raise BusinessError(
+                "slot_service_mismatch",
+                "Xizmat va vaqt bitta ustaga tegishli emas.",
+                400,
+            )
+        if not service.is_active:
+            raise BusinessError(
+                "service_inactive",
+                "Bu xizmat hozir mavjud emas.",
+                400,
+            )
+        stmt = stmt.where(
+            (TimeSlot.end_at - TimeSlot.start_at) >= timedelta(minutes=service.duration_minutes)
+        )
+
+    stmt = stmt.order_by(TimeSlot.start_at.asc())
+    return list(db.scalars(stmt).all())

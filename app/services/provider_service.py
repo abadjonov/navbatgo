@@ -1,11 +1,11 @@
 """Provider profili va xizmatlari bo‘yicha biznes logika servisi."""
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessError
-from app.models.provider import ServiceProvider
+from app.models.provider import ProviderCategory, ServiceProvider
 from app.models.service import Service
 from app.models.user import User
 from app.models.working_hours import WorkingHours
@@ -181,3 +181,61 @@ def upsert_working_hours(
 
     db.commit()
     return get_working_hours(db, provider)
+
+
+def list_public_providers(
+    db: Session,
+    category: ProviderCategory | None = None,
+    search: str | None = None,
+    page: int = 1,
+    size: int = 20,
+) -> tuple[list[ServiceProvider], int]:
+    """Ochiq katalog uchun faol provider’larni kategoriya, qidiruv va sahifalash bilan qaytaradi."""
+    base_stmt = select(ServiceProvider).where(ServiceProvider.is_active.is_(True))
+
+    if category is not None:
+        base_stmt = base_stmt.where(ServiceProvider.category == category)
+
+    if search is not None and search.strip():
+        pattern = f"%{search.strip()}%"
+        base_stmt = base_stmt.where(
+            or_(
+                ServiceProvider.business_name.ilike(pattern),
+                ServiceProvider.description.ilike(pattern),
+                ServiceProvider.address.ilike(pattern),
+            )
+        )
+
+    total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
+    items = list(
+        db.scalars(
+            base_stmt.order_by(ServiceProvider.id.asc())
+            .offset((page - 1) * size)
+            .limit(size)
+        ).all()
+    )
+    return items, total
+
+
+def get_public_provider(db: Session, provider_id: int) -> ServiceProvider | None:
+    """Faol provider’ni ID bo‘yicha topadi; nofaol yoki mavjud bo‘lmasa `None` qaytaradi."""
+    return db.scalar(
+        select(ServiceProvider).where(
+            ServiceProvider.id == provider_id,
+            ServiceProvider.is_active.is_(True),
+        )
+    )
+
+
+def list_public_services(db: Session, provider: ServiceProvider) -> list[Service]:
+    """Ochiq katalog uchun provider’ning faqat faol (`is_active=True`) xizmatlarini qaytaradi."""
+    return list(
+        db.scalars(
+            select(Service)
+            .where(
+                Service.provider_id == provider.id,
+                Service.is_active.is_(True),
+            )
+            .order_by(Service.id.asc())
+        ).all()
+    )
