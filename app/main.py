@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.v1.appointments import router as appointments_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.catalog import router as catalog_router
 from app.api.v1.provider import router as provider_router
@@ -38,6 +39,7 @@ async def business_error_handler(request: Request, exc: BusinessError) -> JSONRe
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(provider_router, prefix="/api/v1")
 app.include_router(catalog_router, prefix="/api/v1")
+app.include_router(appointments_router, prefix="/api/v1")
 
 
 @app.get(
