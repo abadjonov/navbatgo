@@ -9,7 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import BusinessError
 from app.core.security import decode_token
+from app.models.provider import ServiceProvider
 from app.models.user import User, UserRole
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -48,3 +50,18 @@ def require_role(*roles: UserRole) -> Callable[[User], User]:
         return user
 
     return checker
+
+
+def get_current_provider(
+    user: Annotated[User, Depends(require_role(UserRole.PROVIDER))],
+    db: Annotated[Session, Depends(get_db)],
+) -> ServiceProvider:
+    """Joriy provider profilini qaytaradi. Profil bo‘lmasa 400 `profile_required` (BR-17)."""
+    provider = db.scalar(select(ServiceProvider).where(ServiceProvider.user_id == user.id))
+    if provider is None:
+        raise BusinessError(
+            code="profile_required",
+            message="Avval provider profilini yarating.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return provider

@@ -59,7 +59,7 @@
 ### Vazifalar (6 ta commit)
 
 - [x] `feat: ServiceProvider va Service modellari hamda Alembic migratsiyasi qo‘shildi` — `app/models/provider.py` (`user_id` unique, `ProviderCategory`), `app/models/service.py` (`CheckConstraint` narx `>= 0` va davomiylik `5..480`), `alembic/versions/...`.
-- [ ] `feat: get_current_provider (BR-17), profil sxemalari va CRUD endpointlari qo‘shildi` — `app/api/deps.py` (`get_current_provider` → `400 profile_required`), `app/schemas/provider.py`, `app/services/provider_service.py`, `app/api/v1/provider.py` (`POST/GET/PATCH /provider/profile`, ikkinchi profil → `409 profile_exists`).
+- [x] `feat: get_current_provider (BR-17), profil sxemalari va CRUD endpointlari qo‘shildi` — `app/api/deps.py` (`get_current_provider` → `400 profile_required`), `app/schemas/provider.py`, `app/services/provider_service.py`, `app/api/v1/provider.py` (`POST/GET/PATCH /provider/profile`, ikkinchi profil → `409 profile_exists`).
 - [ ] `feat: xizmatlar sxemalari va provider xizmatlari CRUD endpointlari qo‘shildi` — `app/schemas/service.py`, `provider_service.py`, `GET/POST /provider/services`, `PATCH/DELETE /provider/services/{service_id}` (BR-2 egasi filtri, begona → `404`, BR-15 navbati bo‘lsa `409 service_has_appointments`).
 - [ ] `feat: WorkingHours modeli va Alembic migratsiyasi qo‘shildi` — `app/models/working_hours.py` (`UniqueConstraint(provider_id, weekday)`, `weekday 0..6`), `alembic/versions/...`.
 - [ ] `feat: haftalik ish vaqti sxemalari (BR-16) va GET/PUT /provider/working-hours qo‘shildi` — `app/schemas/working_hours.py` (7 ta kun, takrorsiz `weekday`, `end_time > start_time`), `provider_service.py`, `GET/PUT /provider/working-hours`.
