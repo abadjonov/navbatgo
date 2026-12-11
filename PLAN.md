@@ -117,7 +117,7 @@
 
 - [x] `test: band qilish biznes qoidalari testlari yozildi (BR-1, BR-4, BR-6..9, BR-12)` — `tests/test_booking.py` (§19 dagi barcha 8 ta majburiy band qilish testi: `201` + `booked`, 2-mijoz `409`, katalogdan yo‘qolishi, o‘tgan slot `400`, boshqa provider `400`, nofaol xizmat `400`, `service_too_long` `400`, narx/nom nusxasi, provider band qila olmasligi `403`).
 - [x] `test: status o‘tishlari, bekor qilish va qayta band qilish testlari yozildi` — `tests/test_booking.py` (§19 dagi barcha 6 ta holat: `pending → confirmed`, `cancelled` ni tasdiqlash `409`, mijoz bekor qilishi + slot `available`, provider `reason` majburiyligi, tarixda saqlanishi, bekor qilingan slotni boshqa mijoz qayta band qilishi — partial index isboti, BR-15 navbati bor xizmatni o‘chirish `409`).
-- [ ] `test: rollar va "faqat o‘ziniki" ruxsatlar matritsasi testlari yozildi` — `tests/test_permissions.py` (§14.1 matritsasi: tokensiz `401`, noto‘g‘ri rol `403`, begona xizmat/slot/navbat `404` — BR-2 va BR-3).
+- [x] `test: rollar va "faqat o‘ziniki" ruxsatlar matritsasi testlari yozildi` — `tests/test_permissions.py` (§14.1 matritsasi: tokensiz `401`, noto‘g‘ri rol `403`, begona xizmat/slot/navbat `404` — BR-2 va BR-3).
 - [ ] `refactor: testlar davomida aniqlangan xatolar va N+1 so‘rovlar tuzatildi` — SQL log’lar (`echo=True`) bilan N+1 tekshiruvi, `ruff check .` tozalash va chetki holatlarni mustahkamlash.
 
 **Kun yakuni tekshiruvi:** `ruff check .` · `pytest -v` (barcha Auth, Provider, Slots, Booking, Permissions testlari 100% yashil) → `main` ga merge.
