@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.appointment import Appointment
     from app.models.provider import ServiceProvider
 
 
@@ -58,6 +59,7 @@ class User(Base):
         back_populates="user",
         uselist=False,
     )
+    appointments: Mapped[list[Appointment]] = relationship(back_populates="client")
 
     @property
     def telegram_linked(self) -> bool:

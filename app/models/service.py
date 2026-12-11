@@ -21,6 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.appointment import Appointment
     from app.models.provider import ServiceProvider
 
 
@@ -59,3 +60,4 @@ class Service(Base):
     )
 
     provider: Mapped[ServiceProvider] = relationship(back_populates="services")
+    appointments: Mapped[list[Appointment]] = relationship(back_populates="service")

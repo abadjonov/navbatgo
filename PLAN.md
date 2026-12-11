@@ -96,7 +96,7 @@
 
 ### Vazifalar (6 ta commit)
 
-- [ ] `feat: Appointment modeli, partial unique index va Alembic migratsiyasi qo‘shildi` — `app/models/appointment.py` (`AppointmentStatus`, `CancelledBy`, `service_name` va `price` nusxa ustunlari, `reminder_sent`, `ondelete="RESTRICT"`, `uq_active_appointment_per_slot` partial unique index), `alembic/versions/...` (migratsiyada `postgresql_where` qo‘lda tekshirilgan).
+- [x] `feat: Appointment modeli, partial unique index va Alembic migratsiyasi qo‘shildi` — `app/models/appointment.py` (`AppointmentStatus`, `CancelledBy`, `service_name` va `price` nusxa ustunlari, `reminder_sent`, `ondelete="RESTRICT"`, `uq_active_appointment_per_slot` partial unique index), `alembic/versions/...` (migratsiyada `postgresql_where` qo‘lda tekshirilgan).
 - [ ] `feat: navbat sxemalari va booking_service.book (FOR UPDATE, BR-1, BR-6..9, BR-12)` — `app/schemas/appointment.py`, `app/services/booking_service.py` (§8.3 dagi 7 ta tekshiruv aniq tartibda, `with_for_update()`, `IntegrityError` → `409 slot_not_available`, `service_name` va `price` nusxasi, `slot.status = booked`), `provider_service.py` da BR-15 (`service_has_appointments`) tekshiruvini `Appointment` bilan bog‘lash.
 - [ ] `feat: POST /api/v1/appointments navbat band qilish endpointi qo‘shildi` — `app/api/v1/appointments.py` (`require_role(CLIENT)`, `201 Created`, `response_model`).
 - [ ] `feat: ALLOWED_TRANSITIONS status mashinasi va provider tasdiqlash endpointi qo‘shildi` — `booking_service.py` (`ALLOWED_TRANSITIONS` markaziy lug‘ati, `confirm()`, BR-11 → `409 invalid_status_transition`, boshlangan bo‘lsa `400 appointment_started`), `POST /provider/appointments/{id}/confirm`.
