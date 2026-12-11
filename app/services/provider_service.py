@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessError
 from app.models.provider import ServiceProvider
+from app.models.service import Service
 from app.models.user import User
 from app.schemas.provider import ProviderCreate, ProviderUpdate
+from app.schemas.service import ServiceCreate, ServiceUpdate
 
 
 def create_profile(db: Session, user: User, data: ProviderCreate) -> ServiceProvider:
@@ -46,3 +48,89 @@ def update_profile(
     db.commit()
     db.refresh(provider)
     return provider
+
+
+def list_services(db: Session, provider: ServiceProvider) -> list[Service]:
+    """Provider’ning barcha (faol va nofaol) o‘z xizmatlarini qaytaradi."""
+    return list(
+        db.scalars(
+            select(Service)
+            .where(Service.provider_id == provider.id)
+            .order_by(Service.id.asc())
+        ).all()
+    )
+
+
+def create_service(
+    db: Session,
+    provider: ServiceProvider,
+    data: ServiceCreate,
+) -> Service:
+    """Provider uchun yangi xizmat qo‘shadi."""
+    service = Service(
+        provider_id=provider.id,
+        name=data.name,
+        description=data.description,
+        price=data.price,
+        duration_minutes=data.duration_minutes,
+    )
+    db.add(service)
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+def _get_own_service(
+    db: Session,
+    provider: ServiceProvider,
+    service_id: int,
+) -> Service | None:
+    """Egasi bo‘yicha SQL `WHERE` filtri bilan faqat o‘z xizmatini topadi (BR-2)."""
+    return db.scalar(
+        select(Service).where(
+            Service.id == service_id,
+            Service.provider_id == provider.id,
+        )
+    )
+
+
+def update_service(
+    db: Session,
+    provider: ServiceProvider,
+    service_id: int,
+    data: ServiceUpdate,
+) -> Service | None:
+    """Provider o‘z xizmatini yangilaydi; begona yoki topilmasa `None` qaytaradi."""
+    service = _get_own_service(db, provider, service_id)
+    if service is None:
+        return None
+
+    updates = data.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(service, field, value)
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+def delete_service(
+    db: Session,
+    provider: ServiceProvider,
+    service_id: int,
+) -> bool:
+    """Provider o‘z xizmatini o‘chiradi; navbati bo‘lsa `409 service_has_appointments` (BR-15)."""
+    service = _get_own_service(db, provider, service_id)
+    if service is None:
+        return False
+
+    db.delete(service)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise BusinessError(
+            "service_has_appointments",
+            "Navbati bor xizmatni o‘chirib bo‘lmaydi. Uni nofaol qiling.",
+            409,
+        ) from exc
+    return True
