@@ -10,8 +10,10 @@ from app.core.database import get_db
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.user import User, UserRole
+from app.models.working_hours import WorkingHours
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
+from app.schemas.working_hours import WorkingHoursRead, WorkingHoursUpdate
 from app.services import provider_service
 
 router = APIRouter(prefix="/provider", tags=["Provider"])
@@ -170,3 +172,43 @@ def delete_provider_service(
             detail="Xizmat topilmadi.",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/working-hours",
+    response_model=list[WorkingHoursRead],
+    summary="Haftalik ish vaqtini ko‘rish",
+    description="Joriy provider’ning haftalik (0=Dushanba … 6=Yakshanba) ish vaqtini qaytaradi.",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+    },
+)
+def get_provider_working_hours(
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[WorkingHours]:
+    """Provider’ning haftalik ish vaqtini qaytaradi."""
+    return provider_service.get_working_hours(db, provider)
+
+
+@router.put(
+    "/working-hours",
+    response_model=list[WorkingHoursRead],
+    summary="Haftalik ish vaqtini saqlash",
+    description="Butun haftaning 7 kuni (0..6) uchun ish vaqtini bir so‘rovda yaratadi yoki yangilaydi.",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        422: {"description": "7 kunlik ish vaqti validatsiyasidan o‘tmadi (BR-16)."},
+    },
+)
+def put_provider_working_hours(
+    data: WorkingHoursUpdate,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[WorkingHours]:
+    """Provider’ning 7 kunlik ish vaqtini saqlaydi."""
+    return provider_service.upsert_working_hours(db, provider, data)

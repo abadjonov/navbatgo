@@ -8,8 +8,10 @@ from app.core.exceptions import BusinessError
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.user import User
+from app.models.working_hours import WorkingHours
 from app.schemas.provider import ProviderCreate, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceUpdate
+from app.schemas.working_hours import WorkingHoursUpdate
 
 
 def create_profile(db: Session, user: User, data: ProviderCreate) -> ServiceProvider:
@@ -134,3 +136,48 @@ def delete_service(
             409,
         ) from exc
     return True
+
+
+def get_working_hours(db: Session, provider: ServiceProvider) -> list[WorkingHours]:
+    """Provider’ning haftalik ish vaqtini dushanbadan yakshanbagacha tartibda qaytaradi."""
+    return list(
+        db.scalars(
+            select(WorkingHours)
+            .where(WorkingHours.provider_id == provider.id)
+            .order_by(WorkingHours.weekday.asc())
+        ).all()
+    )
+
+
+def upsert_working_hours(
+    db: Session,
+    provider: ServiceProvider,
+    data: WorkingHoursUpdate,
+) -> list[WorkingHours]:
+    """Provider’ning 7 kunlik ish vaqtini bitta tranzaksiyada yaratadi yoki yangilaydi."""
+    existing_by_day = {
+        wh.weekday: wh
+        for wh in db.scalars(
+            select(WorkingHours).where(WorkingHours.provider_id == provider.id)
+        ).all()
+    }
+
+    for day in sorted(data.days, key=lambda item: item.weekday):
+        existing = existing_by_day.get(day.weekday)
+        if existing is not None:
+            existing.start_time = day.start_time
+            existing.end_time = day.end_time
+            existing.is_day_off = day.is_day_off
+        else:
+            db.add(
+                WorkingHours(
+                    provider_id=provider.id,
+                    weekday=day.weekday,
+                    start_time=day.start_time,
+                    end_time=day.end_time,
+                    is_day_off=day.is_day_off,
+                )
+            )
+
+    db.commit()
+    return get_working_hours(db, provider)
