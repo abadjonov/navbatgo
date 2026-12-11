@@ -82,7 +82,7 @@
 - [x] `feat: ish vaqti asosida slot generatsiyasi algoritmi qo‘shildi` — `slot_service.generate()` (`ZoneInfo(settings.TIMEZONE)`, ≤ 30 kun, 15–240 daqiqa, dam olish va o‘tmish slotlarni o‘tkazish, idempotentlik, `{created, skipped}`), `POST /provider/slots/generate` (`201`).
 - [x] `feat: umumiy Page[T] pagination va ErrorResponse sxemalari qo‘shildi` — `app/schemas/common.py` (`Page[T]`: `items`, `total`, `page`, `size`, `pages`; `ErrorResponse`).
 - [x] `feat: ochiq katalog endpointlari (provider’lar, xizmatlar, bo‘sh slotlar) qo‘shildi` — `app/api/v1/catalog.py` (`GET /providers` `?category=&search=&page=&size=`, `GET /providers/{id}`, `GET /providers/{id}/services` faqat faol, `GET /providers/{id}/slots` `?date=&service_id=` faqat `available` + kelajak BR-4, davomiylik filtri BR-8).
-- [ ] `test: slotlar va ochiq katalog testlari yozildi` — `tests/test_slots.py` (§19 dagi 5 ta majburiy slot holati + katalog pagination, filter, BR-4 va BR-8 testlari).
+- [x] `test: slotlar va ochiq katalog testlari yozildi` — `tests/test_slots.py` (§19 dagi 5 ta majburiy slot holati + katalog pagination, filter, BR-4 va BR-8 testlari).
 
 **Kun yakuni tekshiruvi:** `alembic upgrade head` · `ruff check .` · `pytest -v` → `main` ga merge.
 

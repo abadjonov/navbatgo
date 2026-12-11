@@ -1,6 +1,7 @@
 """Pytest test muhiti, PostgreSQL test bazasi va qayta ishlatiladigan fixture’lar."""
 
 from collections.abc import Callable, Generator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,8 +11,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import create_access_token, hash_password
+from app.core.time import get_utc_now
 from app.main import app
-from app.models import Base, ProviderCategory, Service, ServiceProvider, User, UserRole
+from app.models import (
+    Base,
+    ProviderCategory,
+    Service,
+    ServiceProvider,
+    SlotStatus,
+    TimeSlot,
+    User,
+    UserRole,
+)
 
 if not settings.TEST_DATABASE_URL:
     raise RuntimeError("TEST_DATABASE_URL muhit o‘zgaruvchisi belgilanmagan.")
@@ -127,6 +138,22 @@ def service(db: Session, provider_profile: ServiceProvider) -> Service:
     db.commit()
     db.refresh(svc)
     return svc
+
+
+@pytest.fixture()
+def available_slot(db: Session, provider_profile: ServiceProvider) -> TimeSlot:
+    """Testlar uchun kelajakdagi 30 daqiqalik bo‘sh (`available`) slot yaratadi."""
+    start_at = (get_utc_now() + timedelta(days=2)).replace(minute=0, second=0, microsecond=0)
+    slot = TimeSlot(
+        provider_id=provider_profile.id,
+        start_at=start_at,
+        end_at=start_at + timedelta(minutes=30),
+        status=SlotStatus.AVAILABLE,
+    )
+    db.add(slot)
+    db.commit()
+    db.refresh(slot)
+    return slot
 
 
 @pytest.fixture()
