@@ -2,13 +2,17 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.core.database import get_db
-from app.models.appointment import Appointment, AppointmentStatus
+from app.models.appointment import Appointment, AppointmentStatus, CancelledBy
 from app.models.user import User, UserRole
+from app.notifications.telegram import (
+    notify_appointment_cancelled,
+    notify_new_appointment,
+)
 from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentRead,
@@ -51,6 +55,7 @@ router = APIRouter(prefix="/appointments", tags=["Appointments"])
 )
 def create_appointment(
     data: AppointmentCreate,
+    background_tasks: BackgroundTasks,
     client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
     db: Annotated[Session, Depends(get_db)],
 ) -> Appointment:
@@ -61,6 +66,7 @@ def create_appointment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Xizmat topilmadi.",
         )
+    background_tasks.add_task(notify_new_appointment, appointment.id)
     return appointment
 
 
@@ -147,6 +153,7 @@ def get_my_appointment(
 )
 def cancel_client_appointment(
     appointment_id: int,
+    background_tasks: BackgroundTasks,
     client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
     db: Annotated[Session, Depends(get_db)],
     data: ClientCancelRequest | None = None,
@@ -159,4 +166,9 @@ def cancel_client_appointment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Navbat topilmadi.",
         )
+    background_tasks.add_task(
+        notify_appointment_cancelled,
+        appointment.id,
+        CancelledBy.CLIENT.value,
+    )
     return appointment

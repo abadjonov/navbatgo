@@ -23,6 +23,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.notifications import telegram as telegram_notifications
 
 if not settings.TEST_DATABASE_URL:
     raise RuntimeError("TEST_DATABASE_URL muhit o‘zgaruvchisi belgilanmagan.")
@@ -41,6 +42,13 @@ def prepare_test_database() -> Generator[None, None, None]:
     yield
     Base.metadata.drop_all(bind=test_engine)
     test_engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def mock_telegram_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testlarda Telegram background task’lari test DB’da ishlashi va real HTTP yubormasligini ta’minlaydi."""
+    monkeypatch.setattr(telegram_notifications, "SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(telegram_notifications, "send_message", lambda chat_id, text: True)
 
 
 @pytest.fixture()

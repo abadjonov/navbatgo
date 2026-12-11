@@ -3,17 +3,29 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_provider, require_role
 from app.core.database import get_db
-from app.models.appointment import Appointment, AppointmentStatus
+from app.models.appointment import Appointment, AppointmentStatus, CancelledBy
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
+from app.notifications.telegram import (
+    notify_appointment_cancelled,
+    notify_appointment_confirmed,
+)
 from app.schemas.appointment import ProviderAppointmentRead, ProviderCancelRequest
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
@@ -413,6 +425,7 @@ def list_provider_appointments(
 )
 def confirm_provider_appointment(
     appointment_id: int,
+    background_tasks: BackgroundTasks,
     provider: Annotated[ServiceProvider, Depends(get_current_provider)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Appointment:
@@ -423,6 +436,7 @@ def confirm_provider_appointment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Navbat topilmadi.",
         )
+    background_tasks.add_task(notify_appointment_confirmed, appointment.id)
     return appointment
 
 
@@ -452,6 +466,7 @@ def confirm_provider_appointment(
 def cancel_provider_appointment(
     appointment_id: int,
     data: ProviderCancelRequest,
+    background_tasks: BackgroundTasks,
     provider: Annotated[ServiceProvider, Depends(get_current_provider)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Appointment:
@@ -462,4 +477,9 @@ def cancel_provider_appointment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Navbat topilmadi.",
         )
+    background_tasks.add_task(
+        notify_appointment_cancelled,
+        appointment.id,
+        CancelledBy.PROVIDER.value,
+    )
     return appointment
