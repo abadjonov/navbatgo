@@ -12,10 +12,38 @@ from app.api.v1.telegram import router as telegram_router
 from app.core.config import settings
 from app.core.exceptions import BusinessError
 
+OPENAPI_TAGS = [
+    {
+        "name": "Auth",
+        "description": "Ro‘yxatdan o‘tish, JWT login/refresh va joriy foydalanuvchi profilini boshqarish.",
+    },
+    {
+        "name": "Provider",
+        "description": "Xizmat ko‘rsatuvchi kabineti: profil, xizmatlar, haftalik ish vaqti, slotlar va navbatlar.",
+    },
+    {
+        "name": "Catalog",
+        "description": "Mijozlar va mehmonlar uchun ochiq katalog: faol provider’lar, xizmatlar va bo‘sh slotlar.",
+    },
+    {
+        "name": "Appointments",
+        "description": "Mijoz navbatlari: band qilish (FOR UPDATE + partial unique index), tarix va bekor qilish.",
+    },
+    {
+        "name": "Telegram",
+        "description": "Telegram hisobini deep-link orqali bog‘lash va bot tasdiqlash endpointlari.",
+    },
+]
+
 app = FastAPI(
     title=settings.APP_NAME,
-    description="NavbatGo — online navbat olish tizimi REST API.",
+    description=(
+        "NavbatGo — sartaroshxona, ta’mirlash ustaxonasi va xususiy repetitorlar uchun "
+        "online navbat olish tizimi REST API. Barcha biznes xatolari yagona "
+        "`{\"detail\": \"...\", \"code\": \"...\"}` formatida qaytariladi."
+    ),
     version="1.0.0",
+    openapi_tags=OPENAPI_TAGS,
     debug=settings.DEBUG,
 )
 

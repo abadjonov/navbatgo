@@ -27,10 +27,16 @@ router = APIRouter(prefix="/providers", tags=["Catalog"])
 )
 def list_providers(
     db: Annotated[Session, Depends(get_db)],
-    category: Annotated[ProviderCategory | None, Query()] = None,
-    search: Annotated[str | None, Query(max_length=100)] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    category: Annotated[
+        ProviderCategory | None,
+        Query(description="Kategoriya bo‘yicha filtr (`barbershop`, `repair`, `tutor`, `other`)."),
+    ] = None,
+    search: Annotated[
+        str | None,
+        Query(max_length=100, description="Biznes nomi, tavsifi yoki manzili bo‘yicha qidiruv."),
+    ] = None,
+    page: Annotated[int, Query(ge=1, description="Sahifa raqami (1 dan boshlanadi).")] = 1,
+    size: Annotated[int, Query(ge=1, le=100, description="Bitta sahifadagi yozuvlar soni (1–100).")] = 20,
 ) -> Page[ProviderRead]:
     """Ochiq katalogdagi faol provider’lar ro‘yxatini sahifalab qaytaradi."""
     items, total = provider_service.list_public_providers(
@@ -113,8 +119,14 @@ def list_provider_public_services(
 def list_provider_public_slots(
     provider_id: int,
     db: Annotated[Session, Depends(get_db)],
-    target_date: Annotated[date | None, Query(alias="date")] = None,
-    service_id: Annotated[int | None, Query(ge=1)] = None,
+    target_date: Annotated[
+        date | None,
+        Query(alias="date", description="Sana bo‘yicha filtr (`YYYY-MM-DD`, Toshkent vaqti bo‘yicha)."),
+    ] = None,
+    service_id: Annotated[
+        int | None,
+        Query(ge=1, description="Xizmat ID’si (shu xizmat davomiyligi sig‘adigan slotlarni filtrlaydi, BR-8)."),
+    ] = None,
 ) -> list[TimeSlot]:
     """Mijozlar uchun bo‘sh va kelajakdagi slotlarni filtrlab qaytaradi."""
     provider = provider_service.get_public_provider(db, provider_id)

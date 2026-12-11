@@ -26,6 +26,16 @@ class TokenResponse(BaseModel):
 class RefreshRequest(BaseModel):
     """Tokenni yangilash (`POST /api/v1/auth/refresh`) kirish sxemasi."""
 
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                }
+            ]
+        }
+    )
+
     refresh_token: str = Field(min_length=1)
 
 

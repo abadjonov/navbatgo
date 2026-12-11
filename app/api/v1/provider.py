@@ -52,7 +52,10 @@ router = APIRouter(prefix="/provider", tags=["Provider"])
     responses={
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
-        409: {"description": "Profil allaqachon mavjud (`profile_exists`)."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Profil allaqachon mavjud (`profile_exists`).",
+        },
     },
 )
 def create_provider_profile(
@@ -70,7 +73,10 @@ def create_provider_profile(
     summary="O‘z provider profilini ko‘rish",
     description="Joriy provider’ning biznes profilini qaytaradi (profil yo‘q bo‘lsa `400 profile_required`).",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -88,7 +94,10 @@ def get_provider_profile(
     summary="Provider profilini tahrirlash",
     description="Joriy provider’ning biznes profili maydonlarini qisman yangilaydi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -108,7 +117,10 @@ def update_provider_profile(
     summary="O‘z xizmatlari ro‘yxati",
     description="Joriy provider’ning barcha (faol va nofaol) xizmatlarini qaytaradi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -128,7 +140,10 @@ def list_provider_services(
     summary="Yangi xizmat qo‘shish",
     description="Joriy provider uchun yangi xizmat turini yaratadi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -148,7 +163,10 @@ def create_provider_service(
     summary="Xizmatni tahrirlash",
     description="Faqat o‘z xizmatini tahrirlaydi; begona yoki topilmagan xizmat uchun `404` qaytaradi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         404: {"description": "Xizmat topilmadi."},
@@ -176,11 +194,17 @@ def update_provider_service(
     summary="Xizmatni o‘chirish",
     description="O‘z xizmatini o‘chiradi. Navbati bor xizmat o‘chirilmaydi (`409 service_has_appointments`).",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         404: {"description": "Xizmat topilmadi."},
-        409: {"description": "Navbati bor xizmatni o‘chirib bo‘lmaydi (`service_has_appointments`)."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Navbati bor xizmatni o‘chirib bo‘lmaydi (`service_has_appointments`).",
+        },
     },
 )
 def delete_provider_service(
@@ -204,7 +228,10 @@ def delete_provider_service(
     summary="Haftalik ish vaqtini ko‘rish",
     description="Joriy provider’ning haftalik (0=Dushanba … 6=Yakshanba) ish vaqtini qaytaradi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -223,7 +250,10 @@ def get_provider_working_hours(
     summary="Haftalik ish vaqtini saqlash",
     description="Butun haftaning 7 kuni (0..6) uchun ish vaqtini bir so‘rovda yaratadi yoki yangilaydi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         422: {"description": "7 kunlik ish vaqti validatsiyasidan o‘tmadi (BR-16)."},
@@ -244,7 +274,10 @@ def put_provider_working_hours(
     summary="O‘z slotlari ro‘yxati",
     description="Provider’ning o‘z vaqt slotlarini sana oralig‘i va status bo‘yicha qaytaradi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -252,9 +285,18 @@ def put_provider_working_hours(
 def list_provider_slots(
     provider: Annotated[ServiceProvider, Depends(get_current_provider)],
     db: Annotated[Session, Depends(get_db)],
-    date_from: Annotated[date | None, Query()] = None,
-    date_to: Annotated[date | None, Query()] = None,
-    slot_status: Annotated[SlotStatus | None, Query(alias="status")] = None,
+    date_from: Annotated[
+        date | None,
+        Query(description="Boshlanish sanasi (`YYYY-MM-DD`, shu kun ham kiradi)."),
+    ] = None,
+    date_to: Annotated[
+        date | None,
+        Query(description="Tugash sanasi (`YYYY-MM-DD`, shu kun ham kiradi)."),
+    ] = None,
+    slot_status: Annotated[
+        SlotStatus | None,
+        Query(alias="status", description="Slot holati bo‘yicha filtr (`available`, `booked`, `blocked`)."),
+    ] = None,
 ) -> list[TimeSlot]:
     """Provider’ning o‘z slotlarini filtrlab qaytaradi."""
     return slot_service.list_provider_slots(
@@ -273,10 +315,16 @@ def list_provider_slots(
     summary="Bitta slotni qo‘lda yaratish",
     description="Kelajakdagi bitta slotni kesishish tekshiruvi (BR-13) bilan yaratadi.",
     responses={
-        400: {"description": "Profil yo‘q (`profile_required`) yoki o‘tgan vaqt (`slot_in_past`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Profil yo‘q (`profile_required`) yoki o‘tgan vaqt (`slot_in_past`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
-        409: {"description": "Mavjud slot bilan kesishadi (`slot_overlap`)."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Mavjud slot bilan kesishadi (`slot_overlap`).",
+        },
         422: {"description": "Timezone’siz yoki noto‘g‘ri vaqt oralig‘i."},
     },
 )
@@ -296,7 +344,10 @@ def create_provider_slot(
     summary="Ish vaqti asosida slotlar generatsiyasi",
     description="Haftalik ish vaqtiga qarab tanlangan sana oralig‘ida (≤ 30 kun) bo‘sh slotlarni idempotent yaratadi.",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         422: {"description": "Sana oralig‘i yoki `slot_minutes` noto‘g‘ri."},
@@ -317,11 +368,17 @@ def generate_provider_slots(
     summary="Slotni bloklash yoki blokdan chiqarish",
     description="Bo‘sh slotni `blocked`, bloklangan slotni `available` holatiga o‘tkazadi (`booked` → `409 slot_booked`).",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         404: {"description": "Slot topilmadi."},
-        409: {"description": "Band qilingan slotni o‘zgartirib bo‘lmaydi (`slot_booked`)."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Band qilingan slotni o‘zgartirib bo‘lmaydi (`slot_booked`).",
+        },
     },
 )
 def update_provider_slot(
@@ -346,11 +403,17 @@ def update_provider_slot(
     summary="Slotni o‘chirish",
     description="O‘z slotini o‘chiradi (`booked` bo‘lsa `409 slot_booked`, BR-14).",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
         404: {"description": "Slot topilmadi."},
-        409: {"description": "Band qilingan slotni o‘chirib bo‘lmaydi (`slot_booked`)."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Band qilingan slotni o‘chirib bo‘lmaydi (`slot_booked`).",
+        },
     },
 )
 def delete_provider_slot(
@@ -374,7 +437,10 @@ def delete_provider_slot(
     summary="Provider navbatlari ro‘yxati",
     description="Provider’ning o‘z navbatlarini status, sana va sahifalash bilan qaytaradi (BR-2).",
     responses={
-        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        400: {
+            "model": ErrorResponse,
+            "description": "Avval provider profilini yarating (`profile_required`).",
+        },
         401: {"description": "Avtorizatsiya talab qilinadi."},
         403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
     },
@@ -382,10 +448,16 @@ def delete_provider_slot(
 def list_provider_appointments(
     provider: Annotated[ServiceProvider, Depends(get_current_provider)],
     db: Annotated[Session, Depends(get_db)],
-    appt_status: Annotated[AppointmentStatus | None, Query(alias="status")] = None,
-    target_date: Annotated[date | None, Query(alias="date")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    appt_status: Annotated[
+        AppointmentStatus | None,
+        Query(alias="status", description="Navbat holati bo‘yicha filtr (`pending`, `confirmed`, `cancelled`, `completed`)."),
+    ] = None,
+    target_date: Annotated[
+        date | None,
+        Query(alias="date", description="Uchrashuv sanasi (`YYYY-MM-DD`, Toshkent vaqti bo‘yicha)."),
+    ] = None,
+    page: Annotated[int, Query(ge=1, description="Sahifa raqami (1 dan boshlanadi).")] = 1,
+    size: Annotated[int, Query(ge=1, le=100, description="Bitta sahifadagi yozuvlar soni (1–100).")] = 20,
 ) -> Page[ProviderAppointmentRead]:
     """Provider’ning o‘z navbatlari ro‘yxatini sahifalab qaytaradi."""
     items, total = booking_service.list_provider_appointments(

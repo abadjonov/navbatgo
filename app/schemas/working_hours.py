@@ -8,7 +8,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class WorkingHoursDayInput(BaseModel):
     """Haftaning bitta kuni uchun ish vaqti kirish sxemasi (BR-16)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "weekday": 0,
+                    "start_time": "09:00",
+                    "end_time": "18:00",
+                    "is_day_off": False,
+                }
+            ]
+        },
+    )
 
     weekday: int = Field(ge=0, le=6)
     start_time: time | None = None
@@ -70,7 +82,20 @@ class WorkingHoursUpdate(BaseModel):
 class WorkingHoursRead(BaseModel):
     """Haftalik ish vaqti javob sxemasi."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 1,
+                    "weekday": 0,
+                    "start_time": "09:00:00",
+                    "end_time": "18:00:00",
+                    "is_day_off": False,
+                }
+            ]
+        },
+    )
 
     id: int
     weekday: int

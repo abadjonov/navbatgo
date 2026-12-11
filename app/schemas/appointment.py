@@ -40,7 +40,19 @@ class AppointmentCreate(BaseModel):
 class AppointmentProviderSummary(BaseModel):
     """Navbat javobidagi qisqacha provider ma’lumotlari (§12.8)."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 3,
+                    "business_name": "Barber Aziz",
+                    "address": "Toshkent, Chilonzor 9-kvartal, 12-uy",
+                    "phone_number": "+998901112233",
+                }
+            ]
+        },
+    )
 
     id: int
     business_name: str
@@ -51,7 +63,19 @@ class AppointmentProviderSummary(BaseModel):
 class AppointmentClientSummary(BaseModel):
     """Provider uchun navbat javobidagi mijoz ma’lumotlari."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 7,
+                    "full_name": "Aziz Karimov",
+                    "phone_number": "+998901234567",
+                    "email": "aziz@example.com",
+                }
+            ]
+        },
+    )
 
     id: int
     full_name: str
@@ -107,6 +131,40 @@ class AppointmentRead(BaseModel):
 
 class ProviderAppointmentRead(AppointmentRead):
     """Provider kabineti uchun mijoz ma’lumotlari bilan kengaytirilgan navbat sxemasi."""
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 58,
+                    "status": "cancelled",
+                    "service_name": "Soch olish",
+                    "price": 80000,
+                    "note": "Soqolni ham to‘g‘rilab bersangiz",
+                    "start_at": "2026-12-07T10:30:00+05:00",
+                    "end_at": "2026-12-07T11:00:00+05:00",
+                    "provider": {
+                        "id": 3,
+                        "business_name": "Barber Aziz",
+                        "address": "Toshkent, Chilonzor 9-kvartal, 12-uy",
+                        "phone_number": "+998901112233",
+                    },
+                    "client": {
+                        "id": 7,
+                        "full_name": "Aziz Karimov",
+                        "phone_number": "+998901234567",
+                        "email": "aziz@example.com",
+                    },
+                    "created_at": "2026-12-01T12:40:00+05:00",
+                    "confirmed_at": "2026-12-01T13:00:00+05:00",
+                    "cancelled_at": "2026-12-06T18:05:00+05:00",
+                    "cancelled_by": "provider",
+                    "cancel_reason": "Kasal bo‘lib qoldim, boshqa kunga yoziling.",
+                }
+            ]
+        },
+    )
 
     client: AppointmentClientSummary
 

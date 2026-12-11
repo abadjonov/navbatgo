@@ -58,7 +58,21 @@ class TimeSlotUpdate(BaseModel):
 class TimeSlotRead(BaseModel):
     """Provider uchun vaqt sloti javob sxemasi."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 101,
+                    "provider_id": 3,
+                    "start_at": "2026-12-07T09:00:00+05:00",
+                    "end_at": "2026-12-07T09:30:00+05:00",
+                    "status": "available",
+                    "created_at": "2026-12-01T11:00:00+05:00",
+                }
+            ]
+        },
+    )
 
     id: int
     provider_id: int

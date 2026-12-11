@@ -83,9 +83,12 @@ def create_appointment(
 def list_my_appointments(
     client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
     db: Annotated[Session, Depends(get_db)],
-    appt_status: Annotated[AppointmentStatus | None, Query(alias="status")] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    size: Annotated[int, Query(ge=1, le=100)] = 20,
+    appt_status: Annotated[
+        AppointmentStatus | None,
+        Query(alias="status", description="Navbat holati bo‘yicha filtr (`pending`, `confirmed`, `cancelled`, `completed`)."),
+    ] = None,
+    page: Annotated[int, Query(ge=1, description="Sahifa raqami (1 dan boshlanadi).")] = 1,
+    size: Annotated[int, Query(ge=1, le=100, description="Bitta sahifadagi yozuvlar soni (1–100).")] = 20,
 ) -> Page[AppointmentRead]:
     """Mijozning o‘z navbatlari tarixini sahifalab qaytaradi."""
     items, total = booking_service.list_client_appointments(

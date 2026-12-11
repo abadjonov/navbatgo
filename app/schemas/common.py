@@ -3,7 +3,7 @@
 import math
 from typing import Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
 
@@ -11,11 +11,11 @@ T = TypeVar("T")
 class Page(BaseModel, Generic[T]):
     """Barcha sahifalanadigan ro‘yxatlar uchun yagona pagination javob sxemasi (§11.7)."""
 
-    items: list[T]
-    total: int
-    page: int
-    size: int
-    pages: int
+    items: list[T] = Field(description="Joriy sahifadagi elementlar ro‘yxati.")
+    total: int = Field(description="Filtrga mos jami yozuvlar soni.")
+    page: int = Field(description="Joriy sahifa raqami.")
+    size: int = Field(description="Sahifa hajmi.")
+    pages: int = Field(description="Umumiy sahifalar soni.")
 
     @classmethod
     def create(cls, items: list[T], total: int, page: int, size: int) -> "Page[T]":
