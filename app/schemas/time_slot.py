@@ -1,9 +1,9 @@
 """Vaqt slotlari (`TimeSlot`) Pydantic v2 sxemalari."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.time_slot import SlotStatus
 
@@ -66,3 +66,44 @@ class TimeSlotRead(BaseModel):
     end_at: datetime
     status: SlotStatus
     created_at: datetime
+
+
+class SlotGenerateRequest(BaseModel):
+    """Ish vaqti asosida slotlar generatsiyasi (`POST /api/v1/provider/slots/generate`) kirish sxemasi."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "date_from": "2026-12-07",
+                    "date_to": "2026-12-13",
+                    "slot_minutes": 30,
+                }
+            ]
+        },
+    )
+
+    date_from: date
+    date_to: date
+    slot_minutes: int = Field(ge=15, le=240)
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "SlotGenerateRequest":
+        """Sana oralig‘i to‘g‘ri va 30 kundan oshmasligini tekshiradi (§7.4)."""
+        if self.date_to < self.date_from:
+            raise ValueError("Tugash sanasi boshlanish sanasidan oldin bo‘lishi mumkin emas.")
+        if (self.date_to - self.date_from).days > 30:
+            raise ValueError("Generatsiya oralig‘i 30 kundan oshmasligi kerak.")
+        return self
+
+
+class SlotGenerateResponse(BaseModel):
+    """Slotlar generatsiyasi natijasi javob sxemasi."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"created": 100, "skipped": 0}]}
+    )
+
+    created: int
+    skipped: int

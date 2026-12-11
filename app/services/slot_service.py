@@ -10,7 +10,13 @@ from app.core.exceptions import BusinessError
 from app.core.time import get_timezone, get_utc_now
 from app.models.provider import ServiceProvider
 from app.models.time_slot import SlotStatus, TimeSlot
-from app.schemas.time_slot import TimeSlotCreate, TimeSlotUpdate
+from app.models.working_hours import WorkingHours
+from app.schemas.time_slot import (
+    SlotGenerateRequest,
+    SlotGenerateResponse,
+    TimeSlotCreate,
+    TimeSlotUpdate,
+)
 
 
 def list_provider_slots(
@@ -150,3 +156,75 @@ def delete_slot(
             409,
         ) from exc
     return True
+
+
+def generate_slots(
+    db: Session,
+    provider: ServiceProvider,
+    data: SlotGenerateRequest,
+) -> SlotGenerateResponse:
+    """Haftalik ish vaqti asosida kelajakdagi bo‘sh slotlarni idempotent yaratadi (§7.4)."""
+    wh_by_weekday = {
+        wh.weekday: wh
+        for wh in db.scalars(
+            select(WorkingHours).where(WorkingHours.provider_id == provider.id)
+        ).all()
+    }
+
+    tz = get_timezone()
+    now = get_utc_now()
+    step = timedelta(minutes=data.slot_minutes)
+    range_start = datetime.combine(data.date_from, time.min, tzinfo=tz)
+    range_end = datetime.combine(data.date_to + timedelta(days=1), time.min, tzinfo=tz)
+
+    # Barcha mavjud slotlarni bitta DB so‘rovida yuklab olamiz (N+1 oldini olish uchun).
+    existing_intervals: list[tuple[datetime, datetime]] = [
+        (row[0], row[1])
+        for row in db.execute(
+            select(TimeSlot.start_at, TimeSlot.end_at).where(
+                TimeSlot.provider_id == provider.id,
+                TimeSlot.start_at < range_end,
+                TimeSlot.end_at > range_start,
+            )
+        ).all()
+    ]
+
+    new_slots: list[TimeSlot] = []
+    created = 0
+    skipped = 0
+    total_days = (data.date_to - data.date_from).days + 1
+
+    for offset in range(total_days):
+        day = data.date_from + timedelta(days=offset)
+        wh = wh_by_weekday.get(day.weekday())
+        if wh is None or wh.is_day_off or wh.start_time is None or wh.end_time is None:
+            continue
+
+        current = datetime.combine(day, wh.start_time, tzinfo=tz)
+        day_end = datetime.combine(day, wh.end_time, tzinfo=tz)
+
+        while current + step <= day_end:
+            slot_end = current + step
+            if current <= now or any(
+                current < ex_end and slot_end > ex_start
+                for ex_start, ex_end in existing_intervals
+            ):
+                skipped += 1
+            else:
+                new_slots.append(
+                    TimeSlot(
+                        provider_id=provider.id,
+                        start_at=current,
+                        end_at=slot_end,
+                        status=SlotStatus.AVAILABLE,
+                    )
+                )
+                existing_intervals.append((current, slot_end))
+                created += 1
+            current = slot_end
+
+    if new_slots:
+        db.add_all(new_slots)
+        db.commit()
+
+    return SlotGenerateResponse(created=created, skipped=skipped)

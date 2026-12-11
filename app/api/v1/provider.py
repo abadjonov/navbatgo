@@ -15,7 +15,13 @@ from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
-from app.schemas.time_slot import TimeSlotCreate, TimeSlotRead, TimeSlotUpdate
+from app.schemas.time_slot import (
+    SlotGenerateRequest,
+    SlotGenerateResponse,
+    TimeSlotCreate,
+    TimeSlotRead,
+    TimeSlotUpdate,
+)
 from app.schemas.working_hours import WorkingHoursRead, WorkingHoursUpdate
 from app.services import provider_service, slot_service
 
@@ -266,6 +272,28 @@ def create_provider_slot(
 ) -> TimeSlot:
     """Provider uchun bitta slot yaratadi."""
     return slot_service.create_slot(db, provider, data)
+
+
+@router.post(
+    "/slots/generate",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SlotGenerateResponse,
+    summary="Ish vaqti asosida slotlar generatsiyasi",
+    description="Haftalik ish vaqtiga qarab tanlangan sana oralig‘ida (≤ 30 kun) bo‘sh slotlarni idempotent yaratadi.",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        422: {"description": "Sana oralig‘i yoki `slot_minutes` noto‘g‘ri."},
+    },
+)
+def generate_provider_slots(
+    data: SlotGenerateRequest,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> SlotGenerateResponse:
+    """Provider’ning haftalik ish vaqti bo‘yicha slotlarni avtomatik yaratadi."""
+    return slot_service.generate_slots(db, provider, data)
 
 
 @router.patch(

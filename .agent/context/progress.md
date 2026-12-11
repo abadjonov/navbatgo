@@ -1,27 +1,27 @@
 # NavbatGo — loyiha progressi
 
-- **Joriy kun:** 2 (yakunlandi — 6/6 commit bajarildi, `main` ga merge kutilmoqda)
-- **Joriy branch:** `feature/day-02-provider-working-hours`
+- **Joriy kun:** 3 (jarayonda — 3/6 commit bajarildi)
+- **Joriy branch:** `feature/day-03-slots-catalog`
 - **Reja:** 7 kunlik MVP rejasi (`PLAN.md`, 7 ta branch, 41 ta atomar commit)
 - **Oxirgi yangilanish:** 2026-12-11
 
 ## Bajarilgan
 - `.agent/` konfiguratsiyasi va 7 kunlik `PLAN.md` yaratildi.
 - **1-kun (`feature/day-01-setup-auth`, 8/8 commit):** `main` ga merge va `origin/main` ga push qilindi.
-- **2-kun (`feature/day-02-provider-working-hours`, 6/6 commit) to‘liq bajarildi:**
-  - `ServiceProvider` va `Service` modellari + Alembic migratsiyasi (`48523e4d066c`).
-  - `get_current_provider` (BR-17 → `400 profile_required`), `app/schemas/provider.py`, `app/services/provider_service.py` va `POST/GET/PATCH /api/v1/provider/profile` (`409 profile_exists`).
-  - `app/schemas/service.py` va `GET/POST/PATCH/DELETE /api/v1/provider/services` (BR-2 egasi filtri `404`, BR-15 `409 service_has_appointments`).
-  - `WorkingHours` modeli + Alembic migratsiyasi (`8a23a4616e11`).
-  - `app/schemas/working_hours.py` (BR-16) va `GET/PUT /api/v1/provider/working-hours` (tranzaksion upsert).
-  - `tests/conftest.py` (`provider_profile`, `service` fixture’lari) va `tests/test_provider.py` (5 ta majburiy + 4 ta qo‘shimcha test).
+- **2-kun (`feature/day-02-provider-working-hours`, 6/6 commit):** `main` ga merge va `origin/main` ga push qilindi.
+- **3-kun ⭐ (`feature/day-03-slots-catalog`) 80–82-bandlar bajarildi:**
+  - `TimeSlot` modeli (`SlotStatus`, `UniqueConstraint(provider_id, start_at)`, `CheckConstraint(end_at > start_at)`, `Index(provider_id, start_at)`) + Alembic migratsiyasi (`340118937116`).
+  - `app/schemas/time_slot.py`, `app/services/slot_service.py` va `GET/POST /provider/slots`, `PATCH/DELETE /provider/slots/{slot_id}` (BR-13 kesishish `409 slot_overlap`, BR-14 `409 slot_booked`, naive datetime → `422`).
+  - `slot_service.generate_slots()` (`ZoneInfo(settings.TIMEZONE)`, ≤ 30 kun, 15–240 daq, dam olish/o‘tmish/kesishish o‘tkazish, idempotentlik) va `POST /api/v1/provider/slots/generate` (`201`).
 
 ## Hozirgi vazifa
-- 2-kunning barcha 6 ta commit’i yakunlandi; `main` ga merge (va push) kutilmoqda.
+- 3-kunning 80–82-bandlari yakunlandi; qolgan 83–85-bandlar uchun foydalanuvchi buyrug‘i kutilmoqda.
 
 ## Keyingi qadam
-- `feature/day-02-provider-working-hours` branch’ini `main` ga merge qilish (foydalanuvchi tasdig‘i bilan).
-- **3-kun ⭐ (`feature/day-03-slots-catalog`, 6 ta commit):** `TimeSlot` modeli + migratsiya, qo‘lda slot + BR-13 kesishish + BR-14 bloklash/o‘chirish, slotlar generatsiyasi algoritmi (§7.4), `Page[T]` pagination, ochiq katalog (`/providers`, `/services`, `/slots` BR-4 va BR-8), `tests/test_slots.py`.
+- **3-kun davomi (`feature/day-03-slots-catalog`, qolgan 3 ta commit — 83–85-bandlar):**
+  - 83-band: `app/schemas/common.py` (`Page[T]` pagination va `ErrorResponse`).
+  - 84-band: `app/api/v1/catalog.py` (`GET /providers`, `GET /providers/{id}`, `GET /providers/{id}/services`, `GET /providers/{id}/slots` BR-4 va BR-8).
+  - 85-band: `tests/conftest.py` ga `available_slot` fixture + `tests/test_slots.py` (§19 dagi 5 ta majburiy slot testi + katalog testlari).
 
 ## Ma’lum muammolar / TODO
 - Lokal `.env` dagi `JWT_SECRET_KEY` 21 bayt (`PyJWT` HS256 uchun kamida 32 bayt tavsiya qiladi).
