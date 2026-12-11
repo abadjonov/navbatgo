@@ -9,7 +9,11 @@ from app.api.deps import require_role
 from app.core.database import get_db
 from app.models.appointment import Appointment
 from app.models.user import User, UserRole
-from app.schemas.appointment import AppointmentCreate, AppointmentRead
+from app.schemas.appointment import (
+    AppointmentCreate,
+    AppointmentRead,
+    ClientCancelRequest,
+)
 from app.schemas.common import ErrorResponse
 from app.services import booking_service
 
@@ -56,5 +60,44 @@ def create_appointment(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Xizmat topilmadi.",
+        )
+    return appointment
+
+
+@router.post(
+    "/{appointment_id}/cancel",
+    response_model=AppointmentRead,
+    summary="Navbatni bekor qilish (mijoz)",
+    description=(
+        "Mijoz faqat o‘z navbatini bekor qiladi (`reason` ixtiyoriy). "
+        "Navbat tarixda saqlanadi (BR-5), kelajak slot esa yana `available` bo‘ladi (BR-10)."
+    ),
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "Uchrashuv allaqachon boshlangan (`appointment_started`).",
+        },
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat mijoz (`client`) roli uchun ruxsat etiladi."},
+        404: {"description": "Navbat topilmadi."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Noto‘g‘ri status o‘tishi (`invalid_status_transition`).",
+        },
+    },
+)
+def cancel_client_appointment(
+    appointment_id: int,
+    client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
+    db: Annotated[Session, Depends(get_db)],
+    data: ClientCancelRequest | None = None,
+) -> Appointment:
+    """Mijoz o‘z navbatini bekor qiladi."""
+    reason = data.reason if data is not None else None
+    appointment = booking_service.cancel_by_client(db, client, appointment_id, reason=reason)
+    if appointment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Navbat topilmadi.",
         )
     return appointment

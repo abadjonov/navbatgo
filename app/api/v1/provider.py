@@ -14,7 +14,7 @@ from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
-from app.schemas.appointment import ProviderAppointmentRead
+from app.schemas.appointment import ProviderAppointmentRead, ProviderCancelRequest
 from app.schemas.common import ErrorResponse
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
@@ -382,6 +382,45 @@ def confirm_provider_appointment(
 ) -> Appointment:
     """Provider o‘z navbatini tasdiqlaydi."""
     appointment = booking_service.confirm(db, provider, appointment_id)
+    if appointment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Navbat topilmadi.",
+        )
+    return appointment
+
+
+@router.post(
+    "/appointments/{appointment_id}/cancel",
+    response_model=ProviderAppointmentRead,
+    summary="Navbatni bekor qilish (provider)",
+    description=(
+        "Provider o‘z navbatini majburiy sabab (`reason`, 3–500 belgi) bilan bekor qiladi. "
+        "Navbat tarixda saqlanadi (BR-5), kelajak slot esa yana `available` bo‘ladi (BR-10)."
+    ),
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "Profil yo‘q (`profile_required`) yoki uchrashuv boshlangan (`appointment_started`).",
+        },
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+        404: {"description": "Navbat topilmadi."},
+        409: {
+            "model": ErrorResponse,
+            "description": "Noto‘g‘ri status o‘tishi (`invalid_status_transition`).",
+        },
+        422: {"description": "Bekor qilish sababi kiritilmagan yoki 3 belgidan qisqa."},
+    },
+)
+def cancel_provider_appointment(
+    appointment_id: int,
+    data: ProviderCancelRequest,
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Appointment:
+    """Provider o‘z navbatini sabab bilan bekor qiladi."""
+    appointment = booking_service.cancel_by_provider(db, provider, appointment_id, reason=data.reason)
     if appointment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

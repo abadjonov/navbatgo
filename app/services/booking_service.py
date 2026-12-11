@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import BusinessError
 from app.core.time import get_utc_now
-from app.models.appointment import Appointment, AppointmentStatus
+from app.models.appointment import Appointment, AppointmentStatus, CancelledBy
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
@@ -171,3 +171,75 @@ def confirm(
     appointment.confirmed_at = now
     db.commit()
     return _load_appointment(db, appointment.id)
+
+
+def _cancel_appointment(
+    db: Session,
+    appointment: Appointment,
+    cancelled_by: CancelledBy,
+    reason: str | None,
+) -> Appointment | None:
+    """Navbatni tarixda saqlagan holda bekor qiladi (BR-5) va kelajak slotni bo‘shatadi (BR-10)."""
+    _ensure_transition(appointment.status, AppointmentStatus.CANCELLED)
+
+    slot = db.scalar(
+        select(TimeSlot).where(TimeSlot.id == appointment.time_slot_id).with_for_update()
+    )
+    now = get_utc_now()
+    if slot is not None and slot.start_at <= now:
+        raise BusinessError(
+            "appointment_started",
+            "Boshlangan uchrashuvni bekor qilib bo‘lmaydi.",
+            400,
+        )
+
+    appointment.status = AppointmentStatus.CANCELLED
+    appointment.cancelled_by = cancelled_by
+    appointment.cancel_reason = reason
+    appointment.cancelled_at = now
+
+    if slot is not None and slot.start_at > now:
+        slot.status = SlotStatus.AVAILABLE
+
+    db.commit()
+    return _load_appointment(db, appointment.id)
+
+
+def cancel_by_client(
+    db: Session,
+    client: User,
+    appointment_id: int,
+    reason: str | None = None,
+) -> Appointment | None:
+    """Mijoz faqat o‘z navbatini bekor qiladi (BR-3, BR-5, BR-10, BR-11)."""
+    appointment = db.scalar(
+        select(Appointment)
+        .where(
+            Appointment.id == appointment_id,
+            Appointment.client_id == client.id,
+        )
+        .with_for_update()
+    )
+    if appointment is None:
+        return None
+    return _cancel_appointment(db, appointment, CancelledBy.CLIENT, reason)
+
+
+def cancel_by_provider(
+    db: Session,
+    provider: ServiceProvider,
+    appointment_id: int,
+    reason: str,
+) -> Appointment | None:
+    """Provider faqat o‘z navbatini majburiy sabab bilan bekor qiladi (BR-2, BR-5, BR-10, BR-11)."""
+    appointment = db.scalar(
+        select(Appointment)
+        .where(
+            Appointment.id == appointment_id,
+            Appointment.provider_id == provider.id,
+        )
+        .with_for_update()
+    )
+    if appointment is None:
+        return None
+    return _cancel_appointment(db, appointment, CancelledBy.PROVIDER, reason)

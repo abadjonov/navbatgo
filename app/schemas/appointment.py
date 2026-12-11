@@ -109,3 +109,45 @@ class ProviderAppointmentRead(AppointmentRead):
     """Provider kabineti uchun mijoz ma’lumotlari bilan kengaytirilgan navbat sxemasi."""
 
     client: AppointmentClientSummary
+
+
+class ClientCancelRequest(BaseModel):
+    """Mijoz tomonidan navbatni bekor qilish (`reason` ixtiyoriy) sxemasi."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"reason": "Rejalarim o‘zgarib qoldi."}]},
+    )
+
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reason", mode="after")
+    @classmethod
+    def clean_reason(cls, value: str | None) -> str | None:
+        """Sabab matnidagi ortiqcha bo‘shliqlarni tozalaydi."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class ProviderCancelRequest(BaseModel):
+    """Provider tomonidan navbatni bekor qilish (`reason` majburiy, 3–500 belgi, §12.9)."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"reason": "Kasal bo‘lib qoldim, boshqa kunga yoziling."}]
+        },
+    )
+
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("reason", mode="after")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        """Bekor qilish sababi kamida 3 ta mazmunli belgidan iborat bo‘lishini tekshiradi."""
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Bekor qilish sababi kamida 3 ta belgidan iborat bo‘lishi kerak.")
+        return cleaned
