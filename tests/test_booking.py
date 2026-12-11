@@ -3,11 +3,12 @@
 from collections.abc import Callable
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
-from app.core.time import get_utc_now
+from app.core.time import get_timezone, get_utc_now
 from app.models import (
     ProviderCategory,
     Service,
@@ -17,6 +18,7 @@ from app.models import (
     User,
     UserRole,
 )
+from app.services import booking_service
 
 
 def _create_second_client(db: Session) -> User:
@@ -336,3 +338,329 @@ def test_book_blocked_or_missing_slot_and_missing_service(
         json={"service_id": 999999, "time_slot_id": available_slot.id},
     )
     assert resp_no_service.status_code == 404
+
+
+def test_provider_confirms_pending_appointment(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Provider o‘zining `pending` navbatini `confirmed` holatiga o‘tkazadi."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    resp = client.post(
+        f"/api/v1/provider/appointments/{booked['id']}/confirm",
+        headers=auth_headers(provider_user),
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "confirmed"
+    assert body["confirmed_at"] is not None
+    assert body["client"]["id"] == client_user.id
+
+
+def test_confirm_cancelled_appointment_returns_409(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """`cancelled` navbatni tasdiqlash `409 invalid_status_transition` qaytaradi (BR-11)."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    cancel_resp = client.post(
+        f"/api/v1/appointments/{booked['id']}/cancel",
+        headers=auth_headers(client_user),
+    )
+    assert cancel_resp.status_code == 200
+
+    confirm_resp = client.post(
+        f"/api/v1/provider/appointments/{booked['id']}/confirm",
+        headers=auth_headers(provider_user),
+    )
+    assert confirm_resp.status_code == 409
+    assert confirm_resp.json()["code"] == "invalid_status_transition"
+
+
+def test_client_cancels_appointment_releases_future_slot(
+    client: TestClient,
+    db: Session,
+    client_user: User,
+    provider_profile: ServiceProvider,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Mijoz navbatni bekor qilganda kelajakdagi slot yana `available` bo‘ladi (BR-10)."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    resp = client.post(
+        f"/api/v1/appointments/{booked['id']}/cancel",
+        headers=auth_headers(client_user),
+        json={"reason": "Rejalarim o‘zgardi"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "cancelled"
+    assert body["cancelled_by"] == "client"
+    assert body["cancel_reason"] == "Rejalarim o‘zgardi"
+    assert body["cancelled_at"] is not None
+
+    db.expire_all()
+    slot_after = db.get(TimeSlot, available_slot.id)
+    assert slot_after is not None
+    assert slot_after.status == SlotStatus.AVAILABLE
+
+    # Ochiq katalogda ham yana ko‘rinadi
+    public_slots = client.get(f"/api/v1/providers/{provider_profile.id}/slots").json()
+    assert [item["id"] for item in public_slots] == [available_slot.id]
+
+
+def test_client_cannot_cancel_other_client_appointment_returns_404(
+    client: TestClient,
+    db: Session,
+    client_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Mijoz boshqa mijozning navbatini bekor qila olmaydi (`404`, BR-3)."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    other_client = _create_second_client(db)
+    resp = client.post(
+        f"/api/v1/appointments/{booked['id']}/cancel",
+        headers=auth_headers(other_client),
+    )
+    assert resp.status_code == 404
+
+
+def test_cancelled_appointment_remains_in_history(
+    client: TestClient,
+    client_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Bekor qilingan navbat bazadan o‘chirilmaydi va `GET /appointments/my?status=cancelled` da qoladi (BR-5)."""
+    headers = auth_headers(client_user)
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=headers,
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    assert client.post(f"/api/v1/appointments/{booked['id']}/cancel", headers=headers).status_code == 200
+
+    history = client.get("/api/v1/appointments/my?status=cancelled", headers=headers)
+    assert history.status_code == 200
+    body = history.json()
+    assert body["total"] == 1
+    assert body["items"][0]["id"] == booked["id"]
+    assert body["items"][0]["status"] == "cancelled"
+
+
+def test_slot_can_be_rebooked_after_cancellation(
+    client: TestClient,
+    db: Session,
+    client_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Bekor qilingandan keyin aynan o‘sha slotni boshqa mijoz qayta band qila oladi (partial unique index isboti)."""
+    first_headers = auth_headers(client_user)
+    first = client.post(
+        "/api/v1/appointments",
+        headers=first_headers,
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+    assert client.post(f"/api/v1/appointments/{first['id']}/cancel", headers=first_headers).status_code == 200
+
+    second_client = _create_second_client(db)
+    rebook = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(second_client),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    )
+    assert rebook.status_code == 201
+    assert rebook.json()["id"] != first["id"]
+    assert rebook.json()["status"] == "pending"
+
+
+def test_provider_cancel_requires_reason_and_releases_slot(
+    client: TestClient,
+    db: Session,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Provider bekor qilganda `reason` majburiy (3–500 belgi) va kelajak slot yana `available` bo‘ladi."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+    p_headers = auth_headers(provider_user)
+
+    # Sababsiz yoki juda qisqa sabab -> 422
+    assert (
+        client.post(f"/api/v1/provider/appointments/{booked['id']}/cancel", headers=p_headers, json={}).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            f"/api/v1/provider/appointments/{booked['id']}/cancel",
+            headers=p_headers,
+            json={"reason": "ok"},
+        ).status_code
+        == 422
+    )
+
+    resp = client.post(
+        f"/api/v1/provider/appointments/{booked['id']}/cancel",
+        headers=p_headers,
+        json={"reason": "Kasal bo‘lib qoldim, boshqa kunga yoziling."},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "cancelled"
+    assert body["cancelled_by"] == "provider"
+    assert body["cancel_reason"] == "Kasal bo‘lib qoldim, boshqa kunga yoziling."
+
+    db.expire_all()
+    slot_after = db.get(TimeSlot, available_slot.id)
+    assert slot_after is not None
+    assert slot_after.status == SlotStatus.AVAILABLE
+
+
+def test_cannot_confirm_or_cancel_started_appointment_returns_400(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uchrashuv vaqti boshlangandan keyin tasdiqlash ham, bekor qilish ham `400 appointment_started` qaytaradi."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    after_start = available_slot.start_at + timedelta(minutes=5)
+    monkeypatch.setattr(booking_service, "get_utc_now", lambda: after_start)
+
+    conf = client.post(
+        f"/api/v1/provider/appointments/{booked['id']}/confirm",
+        headers=auth_headers(provider_user),
+    )
+    assert conf.status_code == 400
+    assert conf.json()["code"] == "appointment_started"
+
+    client_canc = client.post(
+        f"/api/v1/appointments/{booked['id']}/cancel",
+        headers=auth_headers(client_user),
+    )
+    assert client_canc.status_code == 400
+    assert client_canc.json()["code"] == "appointment_started"
+
+    prov_canc = client.post(
+        f"/api/v1/provider/appointments/{booked['id']}/cancel",
+        headers=auth_headers(provider_user),
+        json={"reason": "Kech qolib bekor qilish"},
+    )
+    assert prov_canc.status_code == 400
+    assert prov_canc.json()["code"] == "appointment_started"
+
+
+def test_delete_service_with_appointments_returns_409(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Navbati bor xizmatni o‘chirib bo‘lmaydi (`409 service_has_appointments`, BR-15), faqat nofaol qilinadi."""
+    assert (
+        client.post(
+            "/api/v1/appointments",
+            headers=auth_headers(client_user),
+            json={"service_id": service.id, "time_slot_id": available_slot.id},
+        ).status_code
+        == 201
+    )
+
+    p_headers = auth_headers(provider_user)
+    del_resp = client.delete(f"/api/v1/provider/services/{service.id}", headers=p_headers)
+    assert del_resp.status_code == 409
+    assert del_resp.json()["code"] == "service_has_appointments"
+
+    deactivate = client.patch(
+        f"/api/v1/provider/services/{service.id}",
+        headers=p_headers,
+        json={"is_active": False},
+    )
+    assert deactivate.status_code == 200
+    assert deactivate.json()["is_active"] is False
+
+
+def test_list_provider_appointments_filters_by_status_and_date(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    service: Service,
+    available_slot: TimeSlot,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """Provider navbatlar ro‘yxati `?status=` va `?date=` (Toshkent vaqti) bilan to‘g‘ri filtrlanadi."""
+    booked = client.post(
+        "/api/v1/appointments",
+        headers=auth_headers(client_user),
+        json={"service_id": service.id, "time_slot_id": available_slot.id},
+    ).json()
+
+    p_headers = auth_headers(provider_user)
+    local_day = available_slot.start_at.astimezone(get_timezone()).date()
+
+    res_match = client.get(
+        f"/api/v1/provider/appointments?date={local_day.isoformat()}&status=pending",
+        headers=p_headers,
+    )
+    assert res_match.status_code == 200
+    assert res_match.json()["total"] == 1
+    assert res_match.json()["items"][0]["id"] == booked["id"]
+
+    other_day = (local_day + timedelta(days=1)).isoformat()
+    res_other = client.get(
+        f"/api/v1/provider/appointments?date={other_day}",
+        headers=p_headers,
+    )
+    assert res_other.status_code == 200
+    assert res_other.json()["total"] == 0
