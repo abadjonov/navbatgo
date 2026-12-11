@@ -137,7 +137,7 @@
 - [x] `feat: T1–T3 xabarnomalari BackgroundTasks orqali navbat endpointlariga ulandi` — `appointments.py` va `provider.py` (`commit()` dan keyin faqat `appointment.id` bilan T1, T2, T3 ulash).
 - [x] `feat: aiogram 3 Telegram boti yozildi` — `bot/api_client.py` (`httpx.AsyncClient` → `/telegram/confirm`), `bot/handlers.py` (`/start <token>` deep link), `bot/main.py` (`Dispatcher` + `Router`, DB’ga to‘g‘ridan-to‘g‘ri ulanmaydi).
 - [x] `feat: eslatmalar skripti (app/jobs/send_reminders.py, T4) qo‘shildi` — `status=confirmed`, `reminder_sent=false`, `REMINDER_MINUTES_BEFORE` oralig‘idagi navbatlarga T4 yuborish va `reminder_sent=true` saqlash (`pending` ga yuborilmaydi).
-- [ ] `test: Telegram bog‘lash, xatoga chidamlilik va T4 eslatma testlari yozildi` — `tests/test_telegram.py` (§19 dagi 3 ta majburiy holat: Telegram xatosi booking’ni buzmaydi, noto‘g‘ri `X-Bot-Secret` `401`/`403`, eslatma faqat `confirmed` ga va 1 marta + `messages.py` birlik testlari).
+- [x] `test: Telegram bog‘lash, xatoga chidamlilik va T4 eslatma testlari yozildi` — `tests/test_telegram.py` (§19 dagi 3 ta majburiy holat: Telegram xatosi booking’ni buzmaydi, noto‘g‘ri `X-Bot-Secret` `401`/`403`, eslatma faqat `confirmed` ga va 1 marta + `messages.py` birlik testlari).
 
 **Kun yakuni tekshiruvi:** `ruff check .` · `pytest -v` · lokal `python -m bot.main` va `python -m app.jobs.send_reminders` sinovi → `main` ga merge.
 
