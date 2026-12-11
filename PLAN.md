@@ -133,7 +133,7 @@
 ### Vazifalar (6 ta commit)
 
 - [x] `feat: /api/v1/telegram/link va /confirm endpointlari qo‘shildi` — `app/schemas/telegram.py` (yoki `user.py`), `app/api/v1/telegram.py` (`secrets.token_urlsafe(16)`, `X-Bot-Secret` `secrets.compare_digest` bilan tekshirish, tokenni tozalash).
-- [ ] `feat: Telegram xabar shablonlari (messages.py) va httpx yuboruvchi (telegram.py)` — `app/notifications/messages.py` (T1–T4 sof formatlash funksiyalari, narx `80 000 so‘m`, o‘zbekcha oy nomlari), `app/notifications/telegram.py` (`httpx` + `timeout`, `try/except` + inglizcha log, `notify_*` funksiyalari yangi `SessionLocal()` bilan).
+- [x] `feat: Telegram xabar shablonlari (messages.py) va httpx yuboruvchi (telegram.py)` — `app/notifications/messages.py` (T1–T4 sof formatlash funksiyalari, narx `80 000 so‘m`, o‘zbekcha oy nomlari), `app/notifications/telegram.py` (`httpx` + `timeout`, `try/except` + inglizcha log, `notify_*` funksiyalari yangi `SessionLocal()` bilan).
 - [ ] `feat: T1–T3 xabarnomalari BackgroundTasks orqali navbat endpointlariga ulandi` — `appointments.py` va `provider.py` (`commit()` dan keyin faqat `appointment.id` bilan T1, T2, T3 ulash).
 - [ ] `feat: aiogram 3 Telegram boti yozildi` — `bot/api_client.py` (`httpx.AsyncClient` → `/telegram/confirm`), `bot/handlers.py` (`/start <token>` deep link), `bot/main.py` (`Dispatcher` + `Router`, DB’ga to‘g‘ridan-to‘g‘ri ulanmaydi).
 - [ ] `feat: eslatmalar skripti (app/jobs/send_reminders.py, T4) qo‘shildi` — `status=confirmed`, `reminder_sent=false`, `REMINDER_MINUTES_BEFORE` oralig‘idagi navbatlarga T4 yuborish va `reminder_sent=true` saqlash (`pending` ga yuborilmaydi).
