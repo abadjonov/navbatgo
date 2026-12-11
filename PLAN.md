@@ -80,7 +80,7 @@
 - [x] `feat: TimeSlot modeli va Alembic migratsiyasi qo‘shildi` — `app/models/time_slot.py` (`SlotStatus`, `UniqueConstraint(provider_id, start_at)`, `CheckConstraint(end_at > start_at)`, `Index(provider_id, start_at)`), `alembic/versions/...`.
 - [x] `feat: qo‘lda slot yaratish, kesishish tekshiruvi (BR-13) va bloklash/o‘chirish (BR-14)` — `app/schemas/time_slot.py`, `app/services/slot_service.py`, `GET/POST /provider/slots`, `PATCH/DELETE /provider/slots/{slot_id}` (`409 slot_overlap`, `409 slot_booked`).
 - [x] `feat: ish vaqti asosida slot generatsiyasi algoritmi qo‘shildi` — `slot_service.generate()` (`ZoneInfo(settings.TIMEZONE)`, ≤ 30 kun, 15–240 daqiqa, dam olish va o‘tmish slotlarni o‘tkazish, idempotentlik, `{created, skipped}`), `POST /provider/slots/generate` (`201`).
-- [ ] `feat: umumiy Page[T] pagination va ErrorResponse sxemalari qo‘shildi` — `app/schemas/common.py` (`Page[T]`: `items`, `total`, `page`, `size`, `pages`; `ErrorResponse`).
+- [x] `feat: umumiy Page[T] pagination va ErrorResponse sxemalari qo‘shildi` — `app/schemas/common.py` (`Page[T]`: `items`, `total`, `page`, `size`, `pages`; `ErrorResponse`).
 - [ ] `feat: ochiq katalog endpointlari (provider’lar, xizmatlar, bo‘sh slotlar) qo‘shildi` — `app/api/v1/catalog.py` (`GET /providers` `?category=&search=&page=&size=`, `GET /providers/{id}`, `GET /providers/{id}/services` faqat faol, `GET /providers/{id}/slots` `?date=&service_id=` faqat `available` + kelajak BR-4, davomiylik filtri BR-8).
 - [ ] `test: slotlar va ochiq katalog testlari yozildi` — `tests/test_slots.py` (§19 dagi 5 ta majburiy slot holati + katalog pagination, filter, BR-4 va BR-8 testlari).
 
