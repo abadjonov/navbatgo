@@ -33,6 +33,9 @@ from app.notifications.messages import (
 )
 from bot import api_client as bot_api_client
 
+# conftest.py dagi autouse fixture almashtirishidan oldin asl send_message havolasini saqlab qolamiz.
+_REAL_SEND_MESSAGE = telegram_notifications.send_message
+
 
 def test_telegram_error_does_not_fail_booking(
     client: TestClient,
@@ -48,24 +51,14 @@ def test_telegram_error_does_not_fail_booking(
     provider_user.telegram_chat_id = 777001
     db.commit()
 
-    # Haqiqiy send_message’ni ishga tushiramiz, lekin httpx.post xato tashlasin
-    real_send_message = telegram_notifications.send_message
+    # Haqiqiy send_message’ni ishga tushiramiz, lekin httpx.post tarmoq xatosi tashlasin
     monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "test-fake-token")
 
     def failing_httpx_post(*args: object, **kwargs: object) -> None:
         raise httpx.ConnectError("Telegram API unreachable")
 
     monkeypatch.setattr(httpx, "post", failing_httpx_post)
-
-    # conftest autouse mock’idan chiqib haqiqiy send_message funksiyasini qaytaramiz
-    # (real_send_message hozir conftest lambda’si bo‘lgani uchun to‘g‘ridan-to‘g‘ri sinash uchun
-    # modul ichidagi asl mantiqni RuntimeError va ConnectError bilan tekshiramiz)
-    assert callable(real_send_message)
-
-    def failing_send_message(chat_id: int, text: str) -> bool:
-        raise RuntimeError("Simulated Telegram failure")
-
-    monkeypatch.setattr(telegram_notifications, "send_message", failing_send_message)
+    monkeypatch.setattr(telegram_notifications, "send_message", _REAL_SEND_MESSAGE)
 
     resp = client.post(
         "/api/v1/appointments",
@@ -79,6 +72,32 @@ def test_telegram_error_does_not_fail_booking(
     saved = db.get(Appointment, appointment_id)
     assert saved is not None
     assert saved.status == AppointmentStatus.PENDING
+
+
+def test_send_message_handles_httpx_error_and_missing_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Asl `send_message` bo‘sh token, tarmoq xatosi va `200 OK` holatlarini to‘g‘ri boshqaradi."""
+    # 1) Token bo‘sh bo‘lsa HTTP chaqirmaydi va False qaytaradi
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "")
+    assert _REAL_SEND_MESSAGE(123456, "Salom") is False
+
+    # 2) Tarmoq xatosida exception tashlamaydi va False qaytaradi
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "test-fake-token")
+
+    def failing_post(*args: object, **kwargs: object) -> None:
+        raise httpx.ConnectError("Network down")
+
+    monkeypatch.setattr(httpx, "post", failing_post)
+    assert _REAL_SEND_MESSAGE(123456, "Salom") is False
+
+    # 3) Muvaffaqiyatli 200 OK javobda True qaytaradi
+    class OkResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: OkResponse())
+    assert _REAL_SEND_MESSAGE(123456, "Salom") is True
 
 
 def test_telegram_confirm_invalid_secret_returns_401_or_403(

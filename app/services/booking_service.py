@@ -158,7 +158,12 @@ def confirm(
 
     _ensure_transition(appointment.status, AppointmentStatus.CONFIRMED)
 
-    slot = db.get(TimeSlot, appointment.time_slot_id)
+    slot = db.scalar(
+        select(TimeSlot).where(
+            TimeSlot.id == appointment.time_slot_id,
+            TimeSlot.provider_id == provider.id,
+        )
+    )
     now = get_utc_now()
     if slot is not None and slot.start_at <= now:
         raise BusinessError(
