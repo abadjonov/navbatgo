@@ -8,14 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_provider, require_role
 from app.core.database import get_db
-from app.models.appointment import Appointment
+from app.models.appointment import Appointment, AppointmentStatus
 from app.models.provider import ServiceProvider
 from app.models.service import Service
 from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
 from app.schemas.appointment import ProviderAppointmentRead, ProviderCancelRequest
-from app.schemas.common import ErrorResponse
+from app.schemas.common import ErrorResponse, Page
 from app.schemas.provider import ProviderCreate, ProviderRead, ProviderUpdate
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
 from app.schemas.time_slot import (
@@ -354,6 +354,42 @@ def delete_provider_slot(
             detail="Slot topilmadi.",
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/appointments",
+    response_model=Page[ProviderAppointmentRead],
+    summary="Provider navbatlari ro‘yxati",
+    description="Provider’ning o‘z navbatlarini status, sana va sahifalash bilan qaytaradi (BR-2).",
+    responses={
+        400: {"description": "Avval provider profilini yarating (`profile_required`)."},
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat provider roli uchun ruxsat etiladi."},
+    },
+)
+def list_provider_appointments(
+    provider: Annotated[ServiceProvider, Depends(get_current_provider)],
+    db: Annotated[Session, Depends(get_db)],
+    appt_status: Annotated[AppointmentStatus | None, Query(alias="status")] = None,
+    target_date: Annotated[date | None, Query(alias="date")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> Page[ProviderAppointmentRead]:
+    """Provider’ning o‘z navbatlari ro‘yxatini sahifalab qaytaradi."""
+    items, total = booking_service.list_provider_appointments(
+        db,
+        provider,
+        appt_status=appt_status,
+        target_date=target_date,
+        page=page,
+        size=size,
+    )
+    return Page.create(
+        items=[ProviderAppointmentRead.model_validate(item) for item in items],
+        total=total,
+        page=page,
+        size=size,
+    )
 
 
 @router.post(

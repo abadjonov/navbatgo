@@ -2,19 +2,19 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_role
 from app.core.database import get_db
-from app.models.appointment import Appointment
+from app.models.appointment import Appointment, AppointmentStatus
 from app.models.user import User, UserRole
 from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentRead,
     ClientCancelRequest,
 )
-from app.schemas.common import ErrorResponse
+from app.schemas.common import ErrorResponse, Page
 from app.services import booking_service
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
@@ -60,6 +60,65 @@ def create_appointment(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Xizmat topilmadi.",
+        )
+    return appointment
+
+
+@router.get(
+    "/my",
+    response_model=Page[AppointmentRead],
+    summary="O‘z navbatlari tarixi",
+    description="Mijozning barcha navbatlarini (bekor qilinganlar ham) status va sahifalash bilan qaytaradi (BR-3, BR-5).",
+    responses={
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat mijoz (`client`) roli uchun ruxsat etiladi."},
+    },
+)
+def list_my_appointments(
+    client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
+    db: Annotated[Session, Depends(get_db)],
+    appt_status: Annotated[AppointmentStatus | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> Page[AppointmentRead]:
+    """Mijozning o‘z navbatlari tarixini sahifalab qaytaradi."""
+    items, total = booking_service.list_client_appointments(
+        db,
+        client,
+        appt_status=appt_status,
+        page=page,
+        size=size,
+    )
+    return Page.create(
+        items=[AppointmentRead.model_validate(item) for item in items],
+        total=total,
+        page=page,
+        size=size,
+    )
+
+
+@router.get(
+    "/{appointment_id}",
+    response_model=AppointmentRead,
+    summary="Bitta navbat tafsiloti",
+    description="Faqat mijozning o‘z navbatini qaytaradi; begona yoki mavjud bo‘lmasa `404` (BR-3).",
+    responses={
+        401: {"description": "Avtorizatsiya talab qilinadi."},
+        403: {"description": "Faqat mijoz (`client`) roli uchun ruxsat etiladi."},
+        404: {"description": "Navbat topilmadi."},
+    },
+)
+def get_my_appointment(
+    appointment_id: int,
+    client: Annotated[User, Depends(require_role(UserRole.CLIENT))],
+    db: Annotated[Session, Depends(get_db)],
+) -> Appointment:
+    """Mijozning bitta navbatini qaytaradi."""
+    appointment = booking_service.get_client_appointment(db, client, appointment_id)
+    if appointment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Navbat topilmadi.",
         )
     return appointment
 

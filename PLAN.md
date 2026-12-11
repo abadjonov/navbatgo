@@ -101,7 +101,7 @@
 - [x] `feat: POST /api/v1/appointments navbat band qilish endpointi qo‘shildi` — `app/api/v1/appointments.py` (`require_role(CLIENT)`, `201 Created`, `response_model`).
 - [x] `feat: ALLOWED_TRANSITIONS status mashinasi va provider tasdiqlash endpointi qo‘shildi` — `booking_service.py` (`ALLOWED_TRANSITIONS` markaziy lug‘ati, `confirm()`, BR-11 → `409 invalid_status_transition`, boshlangan bo‘lsa `400 appointment_started`), `POST /provider/appointments/{id}/confirm`.
 - [x] `feat: ikki tomondan bekor qilish va kelajak slotni bo‘shatish (BR-5, BR-10)` — `booking_service.cancel()` (`status=cancelled`, `cancelled_by`, `cancel_reason`, `cancelled_at`, `DELETE` yo‘q; kelajak slot → `available`), `POST /appointments/{id}/cancel` (`reason` ixtiyoriy), `POST /provider/appointments/{id}/cancel` (`reason` majburiy 3–500 belgi).
-- [ ] `feat: mijoz va provider navbatlar ro‘yxati hamda bitta navbat endpointlari qo‘shildi` — `GET /appointments/my` (`?status=&page=&size=`), `GET /appointments/{id}` (BR-3, begona → `404`), `GET /provider/appointments` (`?status=&date=&page=&size=`, BR-2), barchasida `selectinload()`/`joinedload()`.
+- [x] `feat: mijoz va provider navbatlar ro‘yxati hamda bitta navbat endpointlari qo‘shildi` — `GET /appointments/my` (`?status=&page=&size=`), `GET /appointments/{id}` (BR-3, begona → `404`), `GET /provider/appointments` (`?status=&date=&page=&size=`, BR-2), barchasida `selectinload()`/`joinedload()`.
 
 **Kun yakuni tekshiruvi:** `alembic upgrade head` · `alembic downgrade -1 && alembic upgrade head` (partial index tekshiruvi) · `ruff check .` · Swagger’da to‘liq band qilish → tasdiqlash → bekor qilish oqimini sinash → `main` ga merge.
 

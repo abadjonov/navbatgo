@@ -1,13 +1,13 @@
 """Navbat band qilish va status mashinasi biznes logika servisi (`booking_service.py`)."""
 
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import BusinessError
-from app.core.time import get_utc_now
+from app.core.time import get_timezone, get_utc_now
 from app.models.appointment import Appointment, AppointmentStatus, CancelledBy
 from app.models.provider import ServiceProvider
 from app.models.service import Service
@@ -243,3 +243,91 @@ def cancel_by_provider(
     if appointment is None:
         return None
     return _cancel_appointment(db, appointment, CancelledBy.PROVIDER, reason)
+
+
+def list_client_appointments(
+    db: Session,
+    client: User,
+    appt_status: AppointmentStatus | None = None,
+    page: int = 1,
+    size: int = 20,
+) -> tuple[list[Appointment], int]:
+    """Mijozning barcha o‘z navbatlari tarixini (bekor qilinganlar bilan) sahifalab qaytaradi (BR-3, BR-5)."""
+    base_stmt = select(Appointment).where(Appointment.client_id == client.id)
+    if appt_status is not None:
+        base_stmt = base_stmt.where(Appointment.status == appt_status)
+
+    total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
+    items = list(
+        db.scalars(
+            base_stmt.options(
+                joinedload(Appointment.provider),
+                joinedload(Appointment.time_slot),
+            )
+            .order_by(Appointment.created_at.desc(), Appointment.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        ).all()
+    )
+    return items, total
+
+
+def get_client_appointment(
+    db: Session,
+    client: User,
+    appointment_id: int,
+) -> Appointment | None:
+    """Mijozning bitta o‘z navbatini qaytaradi; begona yoki topilmasa `None` (BR-3)."""
+    return db.scalar(
+        select(Appointment)
+        .options(
+            joinedload(Appointment.provider),
+            joinedload(Appointment.time_slot),
+        )
+        .where(
+            Appointment.id == appointment_id,
+            Appointment.client_id == client.id,
+        )
+    )
+
+
+def list_provider_appointments(
+    db: Session,
+    provider: ServiceProvider,
+    appt_status: AppointmentStatus | None = None,
+    target_date: date | None = None,
+    page: int = 1,
+    size: int = 20,
+) -> tuple[list[Appointment], int]:
+    """Provider’ning o‘z navbatlarini status va sana bo‘yicha sahifalab qaytaradi (BR-2)."""
+    base_stmt = (
+        select(Appointment)
+        .join(TimeSlot, Appointment.time_slot_id == TimeSlot.id)
+        .where(Appointment.provider_id == provider.id)
+    )
+    if appt_status is not None:
+        base_stmt = base_stmt.where(Appointment.status == appt_status)
+
+    if target_date is not None:
+        tz = get_timezone()
+        day_start = datetime.combine(target_date, time.min, tzinfo=tz)
+        day_end = datetime.combine(target_date + timedelta(days=1), time.min, tzinfo=tz)
+        base_stmt = base_stmt.where(
+            TimeSlot.start_at >= day_start,
+            TimeSlot.start_at < day_end,
+        )
+
+    total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
+    items = list(
+        db.scalars(
+            base_stmt.options(
+                joinedload(Appointment.provider),
+                joinedload(Appointment.time_slot),
+                joinedload(Appointment.client),
+            )
+            .order_by(TimeSlot.start_at.asc(), Appointment.id.asc())
+            .offset((page - 1) * size)
+            .limit(size)
+        ).all()
+    )
+    return items, total
