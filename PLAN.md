@@ -151,11 +151,11 @@
 
 ### Vazifalar (5 ta commit)
 
-- [ ] `docs: barcha endpoint va sxemalarga Swagger tavsiflari, misollar va ErrorResponse qo‘shildi` — barcha router’larda `summary`, `description`, `responses={...}`, sxemalarda `json_schema_extra` (§12 namunalari).
-- [ ] `refactor: ruff tekshiruvi, BR-1…BR-17 auditi va §19 barcha 32 test yakunlandi` — `business-rules-audit` skill’i bilan BR-1…BR-17 va taqiqlangan sintaksis tekshiruvi, yetishmayotgan testlarni to‘ldirish.
-- [ ] `chore: gunicorn va Render deployment sozlamalari tayyorlandi` — `requirements.txt` ga `gunicorn`, `DEBUG=false` va CORS tekshiruvi, Render’da PostgreSQL + Web Service (`alembic upgrade head` + `gunicorn -k uvicorn.workers.UvicornWorker`) + Bot Worker + Cron Job (`*/5 * * * *`) sozlash (§20 checklist).
-- [ ] `docs: yakuniy README.md yozildi` — topshiriq README’sini o‘z loyihamiz README’siga almashtirish (§27 talablari: tavsif, stek, lokal ishga tushirish + migratsiyalar, `.env` jadvali, Swagger va endpointlar, ER va status diagramma, deploy URL, bot username, testlar).
-- [ ] `chore: §27 yakuniy checklist, demo ssenariy va 9 himoya savoli tekshirildi` — deploy URL’da `/health`, `/docs` va to‘liq Swagger demo oqimini o‘tkazish, 9 ta himoya savolini kodga bog‘lab tekshirish, `.agent/context/progress.md` ni yakunlash.
+- [x] `docs: barcha endpoint va sxemalarga Swagger tavsiflari, misollar va ErrorResponse qo‘shildi` — barcha router’larda `summary`, `description`, `responses={...}`, sxemalarda `json_schema_extra` (§12 namunalari).
+- [x] `refactor: ruff tekshiruvi, BR-1…BR-17 auditi va §19 barcha 32 test yakunlandi` — `business-rules-audit` skill’i bilan BR-1…BR-17 va taqiqlangan sintaksis tekshiruvi, yetishmayotgan testlarni to‘ldirish.
+- [x] `chore: gunicorn va Render deployment sozlamalari tayyorlandi` — `requirements.txt` ga `gunicorn`, `DEBUG=false` va CORS tekshiruvi, Render’da PostgreSQL + Web Service (`alembic upgrade head` + `gunicorn -k uvicorn.workers.UvicornWorker`) + Bot Worker + Cron Job (`*/5 * * * *`) sozlash (§20 checklist).
+- [x] `docs: yakuniy README.md yozildi` — topshiriq README’sini o‘z loyihamiz README’siga almashtirish (§27 talablari: tavsif, stek, lokal ishga tushirish + migratsiyalar, `.env` jadvali, Swagger va endpointlar, ER va status diagramma, deploy URL, bot username, testlar).
+- [x] `chore: §27 yakuniy checklist, demo ssenariy va 9 himoya savoli tekshirildi` — deploy URL’da `/health`, `/docs` va to‘liq Swagger demo oqimini o‘tkazish, 9 ta himoya savolini kodga bog‘lab tekshirish, `.agent/context/progress.md` ni yakunlash.
 
 **Kun yakuni tekshiruvi:** `ruff check .` · `pytest -v` · `git ls-files .env` (bo‘sh) · production URL’da `GET /health` (`200`) va `GET /docs` → `main` ga merge va topshirish.
 
