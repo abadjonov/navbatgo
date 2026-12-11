@@ -5,11 +5,14 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.core.time import get_timezone, get_utc_now
 from app.models import (
+    Appointment,
+    AppointmentStatus,
     ProviderCategory,
     Service,
     ServiceProvider,
@@ -19,6 +22,7 @@ from app.models import (
     UserRole,
 )
 from app.services import booking_service
+from tests.conftest import test_engine
 
 
 def _create_second_client(db: Session) -> User:
@@ -664,3 +668,74 @@ def test_list_provider_appointments_filters_by_status_and_date(
     )
     assert res_other.status_code == 200
     assert res_other.json()["total"] == 0
+
+
+def test_appointment_lists_do_not_trigger_n_plus_one_queries(
+    client: TestClient,
+    db: Session,
+    client_user: User,
+    provider_user: User,
+    provider_profile: ServiceProvider,
+    service: Service,
+    auth_headers: Callable[[User], dict[str, str]],
+) -> None:
+    """10 ta navbat ro‘yxatida `joinedload` sabab SQL so‘rovlar soni O(1) qoladi (N+1 yo‘q, §28.3)."""
+    base_start = (get_utc_now() + timedelta(days=4)).replace(minute=0, second=0, microsecond=0)
+    slots = [
+        TimeSlot(
+            provider_id=provider_profile.id,
+            start_at=base_start + timedelta(hours=idx),
+            end_at=base_start + timedelta(hours=idx, minutes=30),
+            status=SlotStatus.BOOKED,
+        )
+        for idx in range(10)
+    ]
+    db.add_all(slots)
+    db.commit()
+
+    appointments = [
+        Appointment(
+            client_id=client_user.id,
+            provider_id=provider_profile.id,
+            service_id=service.id,
+            time_slot_id=slot.id,
+            service_name=service.name,
+            price=service.price,
+            status=AppointmentStatus.PENDING,
+        )
+        for slot in slots
+    ]
+    db.add_all(appointments)
+    db.commit()
+
+    c_headers = auth_headers(client_user)
+    p_headers = auth_headers(provider_user)
+
+    executed_sql: list[str] = []
+
+    def count_queries(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
+        if statement.lstrip().upper().startswith("SELECT"):
+            executed_sql.append(statement)
+
+    event.listen(test_engine, "before_cursor_execute", count_queries)
+    try:
+        # 1. Mijoz ro‘yxati: user + count + joinedload = ko‘pi bilan 3 ta SELECT
+        executed_sql.clear()
+        client_resp = client.get("/api/v1/appointments/my", headers=c_headers)
+        assert client_resp.status_code == 200
+        assert client_resp.json()["total"] == 10
+        assert len(client_resp.json()["items"]) == 10
+        assert len(executed_sql) <= 3, f"N+1 aniqlandi (client): {len(executed_sql)} ta SELECT"
+
+        # 2. Provider ro‘yxati: user + provider + count + joinedload = ko‘pi bilan 4 ta SELECT
+        executed_sql.clear()
+        provider_resp = client.get(
+            "/api/v1/provider/appointments",
+            headers=p_headers,
+        )
+        assert provider_resp.status_code == 200
+        assert provider_resp.json()["total"] == 10
+        assert len(provider_resp.json()["items"]) == 10
+        assert len(executed_sql) <= 4, f"N+1 aniqlandi (provider): {len(executed_sql)} ta SELECT"
+    finally:
+        event.remove(test_engine, "before_cursor_execute", count_queries)
