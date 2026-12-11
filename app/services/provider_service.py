@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessError
+from app.models.appointment import Appointment
 from app.models.provider import ProviderCategory, ServiceProvider
 from app.models.service import Service
 from app.models.user import User
@@ -124,6 +125,16 @@ def delete_service(
     service = _get_own_service(db, provider, service_id)
     if service is None:
         return False
+
+    has_appointment = db.scalar(
+        select(Appointment.id).where(Appointment.service_id == service.id).limit(1)
+    )
+    if has_appointment is not None:
+        raise BusinessError(
+            "service_has_appointments",
+            "Navbati bor xizmatni o‘chirib bo‘lmaydi. Uni nofaol qiling.",
+            409,
+        )
 
     db.delete(service)
     try:

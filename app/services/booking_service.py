@@ -1,0 +1,109 @@
+"""Navbat band qilish va boshqarish biznes logika servisi (`booking_service.py`)."""
+
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.exceptions import BusinessError
+from app.core.time import get_utc_now
+from app.models.appointment import Appointment, AppointmentStatus
+from app.models.service import Service
+from app.models.time_slot import SlotStatus, TimeSlot
+from app.models.user import User
+from app.schemas.appointment import AppointmentCreate
+
+
+def book(
+    db: Session,
+    client: User,
+    data: AppointmentCreate,
+) -> Appointment | None:
+    """Mijoz uchun navbat band qiladi (§8.3: `FOR UPDATE` + partial unique index, BR-1, BR-6..9, BR-12).
+
+    Xizmat topilmasa `None` qaytaradi (router `404` qaytarishi uchun).
+    """
+    # 1. Xizmat mavjudligi va faolligi (BR-9)
+    service = db.scalar(select(Service).where(Service.id == data.service_id))
+    if service is None:
+        return None
+    if not service.is_active:
+        raise BusinessError(
+            "service_inactive",
+            "Bu xizmat hozir mavjud emas.",
+            400,
+        )
+
+    # 2. Slotni row-level lock bilan olish (BR-1, 1-qavat himoya)
+    slot = db.scalar(
+        select(TimeSlot).where(TimeSlot.id == data.time_slot_id).with_for_update()
+    )
+    if slot is None:
+        raise BusinessError("slot_not_found", "Vaqt topilmadi.", 404)
+
+    # 3. Xizmat va slot bitta provider’ga tegishli (BR-7)
+    if slot.provider_id != service.provider_id:
+        raise BusinessError(
+            "slot_service_mismatch",
+            "Xizmat va vaqt bitta ustaga tegishli emas.",
+            400,
+        )
+
+    # 4. Slot kelajakda bo‘lishi shart (BR-6)
+    if slot.start_at <= get_utc_now():
+        raise BusinessError(
+            "slot_in_past",
+            "O‘tgan vaqtni band qilib bo‘lmaydi.",
+            400,
+        )
+
+    # 5. Slot bo‘sh (`available`) bo‘lishi shart (BR-1)
+    if slot.status != SlotStatus.AVAILABLE:
+        raise BusinessError(
+            "slot_not_available",
+            "Bu vaqt allaqachon band qilingan.",
+            409,
+        )
+
+    # 6. Xizmat davomiyligi slotga sig‘ishi shart (BR-8)
+    if (slot.end_at - slot.start_at) < timedelta(minutes=service.duration_minutes):
+        raise BusinessError(
+            "service_too_long",
+            "Xizmat davomiyligi tanlangan vaqtga sig‘maydi.",
+            400,
+        )
+
+    # 7. Navbat yaratish (BR-12: narx va xizmat nomi nusxalanadi) + slotni band qilish
+    appointment = Appointment(
+        client_id=client.id,
+        provider_id=service.provider_id,
+        service_id=service.id,
+        time_slot_id=slot.id,
+        service_name=service.name,
+        price=service.price,
+        status=AppointmentStatus.PENDING,
+        note=data.note,
+    )
+    slot.status = SlotStatus.BOOKED
+    db.add(appointment)
+
+    # 8. COMMIT + partial unique index (BR-1, 2-qavat himoya)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise BusinessError(
+            "slot_not_available",
+            "Bu vaqt allaqachon band qilingan.",
+            409,
+        ) from exc
+
+    return db.scalar(
+        select(Appointment)
+        .options(
+            joinedload(Appointment.provider),
+            joinedload(Appointment.time_slot),
+        )
+        .where(Appointment.id == appointment.id)
+    )
