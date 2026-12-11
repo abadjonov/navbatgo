@@ -1,28 +1,27 @@
 # NavbatGo — loyiha progressi
 
-- **Joriy kun:** 1 (yakunlandi — 8/8 commit bajarildi, `main` ga merge kutilmoqda)
-- **Joriy branch:** `feature/day-01-setup-auth`
+- **Joriy kun:** 2 (jarayonda — 4/6 commit bajarildi)
+- **Joriy branch:** `feature/day-02-provider-working-hours`
 - **Reja:** 7 kunlik MVP rejasi (`PLAN.md`, 7 ta branch, 41 ta atomar commit)
-- **Oxirgi yangilanish:** 2026-12-10
+- **Oxirgi yangilanish:** 2026-12-11
 
 ## Bajarilgan
-- `.agent/` konfiguratsiyasi to‘liq yaratildi (14 ta rule, 11 ta skill, 6 ta reference, 2 ta context fayli).
-- 7 kunlik `PLAN.md` (har kun alohida branch, 1 checkbox = 1 commit) yozildi.
-- **1-kun (`feature/day-01-setup-auth`, 8/8 commit) to‘liq bajarildi:**
-  - `requirements.txt`, `.env.example`, `.gitignore` sozlandi va `venv\` ga paketlar o‘rnatildi.
-  - `app/core/` (`config.py`, `exceptions.py`, `time.py`, `database.py`, `security.py`) yozildi.
-  - `app/main.py` (`FastAPI`, `CORSMiddleware`, `BusinessError` handler, `/health`, `/api/v1/auth` router) tayyorlandi.
-  - Alembic sozlandi (`alembic.ini`, `alembic/env.py`) va `User` modeli + boshlang‘ich migratsiya (`d0797ce4a3d8`) yaratilib tekshirildi.
-  - Auth sxemalari (`UserCreate`, `UserUpdate`, `UserRead`, `TokenResponse`, `RefreshRequest`, `AccessTokenResponse`), `app/api/deps.py` (`OAuth2PasswordBearer`, `get_current_user`, `require_role`) va `/api/v1/auth/*` endpointlari yozildi.
-  - `navbatgo_test` bazasi yaratildi, `tests/conftest.py` va `tests/test_auth.py` (5 ta majburiy + 5 ta qo‘shimcha test) yozilib o‘tkazildi.
+- `.agent/` konfiguratsiyasi va 7 kunlik `PLAN.md` yaratildi.
+- **1-kun (`feature/day-01-setup-auth`, 8/8 commit):** `main` ga merge qilindi va `origin/main` ga push qilindi.
+- **2-kun (`feature/day-02-provider-working-hours`) 61–64-bandlar bajarildi:**
+  - `ServiceProvider` va `Service` modellari (`ProviderCategory`, `price >= 0`, `duration_minutes 5..480` check constraint’lar) + Alembic migratsiyasi (`48523e4d066c`).
+  - `get_current_provider` (BR-17 → `400 profile_required`), `app/schemas/provider.py`, `app/services/provider_service.py` va `POST/GET/PATCH /api/v1/provider/profile` (`409 profile_exists`).
+  - `app/schemas/service.py` va `GET/POST/PATCH/DELETE /api/v1/provider/services` (BR-2 egasi filtri `404`, BR-15 `409 service_has_appointments`).
+  - `WorkingHours` modeli (`UniqueConstraint(provider_id, weekday)`, `weekday 0..6`) + Alembic migratsiyasi (`8a23a4616e11`).
 
 ## Hozirgi vazifa
-- 1-kunning barcha 8 ta commit’i yakunlandi; Swagger `/docs` da qo‘lda “Authorize” tekshiruvi va `main` ga merge qilish kutilmoqda.
+- 2-kunning 61–64-bandlari yakunlandi; qolgan 65–66-bandlar uchun foydalanuvchi buyrug‘i kutilmoqda.
 
 ## Keyingi qadam
-- `feature/day-01-setup-auth` branch’ini `main` ga merge qilish (foydalanuvchi tasdig‘i bilan).
-- **2-kun (`feature/day-02-provider-working-hours`, 6 ta commit):** `ServiceProvider`, `Service`, `WorkingHours` modellari + migratsiyalari, `get_current_provider` (BR-17), profil/xizmatlar CRUD, `GET/PUT /provider/working-hours` (BR-16), `tests/test_provider.py`.
+- **2-kun davomi (`feature/day-02-provider-working-hours`, qolgan 2 ta commit — 65–66-bandlar):**
+  - 65-band: `app/schemas/working_hours.py` (BR-16) va `GET/PUT /api/v1/provider/working-hours`.
+  - 66-band: `tests/conftest.py` ga `provider_profile` va `service` fixture’larini qo‘shish + `tests/test_provider.py` (§19 dagi 5 ta majburiy Provider testi).
 
 ## Ma’lum muammolar / TODO
-- Lokal `.env` dagi `JWT_SECRET_KEY` 21 bayt (`PyJWT` HS256 uchun kamida 32 bayt tavsiya qiladi) — production’da va xohlasangiz lokalda 32+ baytli tasodifiy kalit ishlatish maqsadga muvofiq.
+- Lokal `.env` dagi `JWT_SECRET_KEY` 21 bayt (`PyJWT` HS256 uchun kamida 32 bayt tavsiya qiladi).
 - Hooks (`hooks.json` va `scripts/guard_secrets.py`, `scripts/post_edit_ruff.py`) 2-bosqichga qoldirildi.

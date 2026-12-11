@@ -14,6 +14,7 @@ from app.core.database import Base
 if TYPE_CHECKING:
     from app.models.service import Service
     from app.models.user import User
+    from app.models.working_hours import WorkingHours
 
 
 class ProviderCategory(str, enum.Enum):
@@ -62,3 +63,4 @@ class ServiceProvider(Base):
 
     user: Mapped[User] = relationship(back_populates="provider_profile")
     services: Mapped[list[Service]] = relationship(back_populates="provider")
+    working_hours: Mapped[list[WorkingHours]] = relationship(back_populates="provider")
