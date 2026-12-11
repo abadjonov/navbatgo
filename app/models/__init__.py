@@ -3,6 +3,7 @@
 from app.core.database import Base
 from app.models.provider import ProviderCategory, ServiceProvider
 from app.models.service import Service
+from app.models.time_slot import SlotStatus, TimeSlot
 from app.models.user import User, UserRole
 from app.models.working_hours import WorkingHours
 
@@ -11,6 +12,8 @@ __all__ = [
     "ProviderCategory",
     "Service",
     "ServiceProvider",
+    "SlotStatus",
+    "TimeSlot",
     "User",
     "UserRole",
     "WorkingHours",

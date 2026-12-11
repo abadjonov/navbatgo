@@ -77,7 +77,7 @@
 
 ### Vazifalar (6 ta commit)
 
-- [ ] `feat: TimeSlot modeli va Alembic migratsiyasi qo‘shildi` — `app/models/time_slot.py` (`SlotStatus`, `UniqueConstraint(provider_id, start_at)`, `CheckConstraint(end_at > start_at)`, `Index(provider_id, start_at)`), `alembic/versions/...`.
+- [x] `feat: TimeSlot modeli va Alembic migratsiyasi qo‘shildi` — `app/models/time_slot.py` (`SlotStatus`, `UniqueConstraint(provider_id, start_at)`, `CheckConstraint(end_at > start_at)`, `Index(provider_id, start_at)`), `alembic/versions/...`.
 - [ ] `feat: qo‘lda slot yaratish, kesishish tekshiruvi (BR-13) va bloklash/o‘chirish (BR-14)` — `app/schemas/time_slot.py`, `app/services/slot_service.py`, `GET/POST /provider/slots`, `PATCH/DELETE /provider/slots/{slot_id}` (`409 slot_overlap`, `409 slot_booked`).
 - [ ] `feat: ish vaqti asosida slot generatsiyasi algoritmi qo‘shildi` — `slot_service.generate()` (`ZoneInfo(settings.TIMEZONE)`, ≤ 30 kun, 15–240 daqiqa, dam olish va o‘tmish slotlarni o‘tkazish, idempotentlik, `{created, skipped}`), `POST /provider/slots/generate` (`201`).
 - [ ] `feat: umumiy Page[T] pagination va ErrorResponse sxemalari qo‘shildi` — `app/schemas/common.py` (`Page[T]`: `items`, `total`, `page`, `size`, `pages`; `ErrorResponse`).
