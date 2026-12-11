@@ -8,6 +8,7 @@ from app.api.v1.appointments import router as appointments_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.catalog import router as catalog_router
 from app.api.v1.provider import router as provider_router
+from app.api.v1.telegram import router as telegram_router
 from app.core.config import settings
 from app.core.exceptions import BusinessError
 
@@ -40,6 +41,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(provider_router, prefix="/api/v1")
 app.include_router(catalog_router, prefix="/api/v1")
 app.include_router(appointments_router, prefix="/api/v1")
+app.include_router(telegram_router, prefix="/api/v1")
 
 
 @app.get(
