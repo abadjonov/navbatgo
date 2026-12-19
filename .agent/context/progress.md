@@ -4,7 +4,7 @@
 - **Joriy branch:** `main` (`feature/day-07-polish-deploy-defense` merge qilinadi)
 - **Reja:** 7 kunlik MVP rejasi (`PLAN.md`, 7 ta branch, 41 ta atomar commit)
 - **Jonli deploy:** https://navbatgo.onrender.com · Swagger: https://navbatgo.onrender.com/docs · Bot: `@navbatGouzzbot`
-- **Oxirgi yangilanish:** 2026-12-11
+- **Oxirgi yangilanish:** 2026-12-19
 
 ## Bajarilgan
 - `.agent/` konfiguratsiyasi va 7 kunlik `PLAN.md` yaratildi.
@@ -20,13 +20,16 @@
   - `gunicorn`, Render `DATABASE_URL` normallashtiruvi, `bot/` `BotSettings` izolyatsiyasi va jonli Render deploy (`https://navbatgo.onrender.com`).
   - Yakuniy `README.md` (§27 barcha talablari, ER/status/Telegram Mermaid diagrammalari, jonli havolalar).
   - §27 yakuniy checklist, Swagger demo ssenariysi va 9 ta himoya savoli kodga (`fayl:qator`) bog‘lab tayyorlandi.
+- **Telegram Webhook kengaytmasi (2026-12-19, ADR #16):**
+  - `POST /api/v1/telegram/webhook` (`X-Telegram-Bot-Api-Secret-Token` tekshiruvi bilan), `app/services/telegram_service.py`, `TELEGRAM_WEBHOOK_URL` sozlamasi va `FastAPI lifespan` orqali avtomatik `setWebhook` qo‘shildi.
+  - `ruff check .` (0 ta xato) va `pytest -v` (105/105 test yashil).
 
 ## Hozirgi vazifa
-- Barcha 7 kunlik MVP vazifalari (41/41 commit) yakunlandi; himoya (demo + 9 savol + yangi talab) ga tayyor.
+- Telegram Webhook kengaytmasi yakunlandi; commit/push va Render Web Service’da `TELEGRAM_WEBHOOK_URL` ni kiritish qoldi.
 
 ## Keyingi qadam
-- Render Web Service Settings’da branch’ni `main` ga o‘tkazib qo‘yish.
-- Himoyadan oldin xohlasangiz `defense-prep` quiz mashqini o‘tkazish; MVP’dan keyin mentor topshirig‘i bo‘lsa E1–E10 yoki bonus test/seed qo‘shish.
+- O‘zgarishlarni `git commit` + `git push` qilish.
+- Render Web Service → Environment bo‘limiga `TELEGRAM_WEBHOOK_URL=https://navbatgo.onrender.com/api/v1/telegram/webhook` qo‘shish va frontend → Telegram bog‘lashni jonli sinash.
 
 ## Ma’lum muammolar / TODO
 - Lokal `.env` dagi `JWT_SECRET_KEY` 21 bayt (production Render’da 43 belgilik kuchli kalit ishlatilgan).

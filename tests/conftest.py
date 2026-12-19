@@ -49,6 +49,7 @@ def mock_telegram_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
     """Testlarda Telegram background task’lari test DB’da ishlashi va real HTTP yubormasligini ta’minlaydi."""
     monkeypatch.setattr(telegram_notifications, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(telegram_notifications, "send_message", lambda chat_id, text: True)
+    monkeypatch.setattr(telegram_notifications, "set_telegram_webhook", lambda: False)
 
 
 @pytest.fixture()

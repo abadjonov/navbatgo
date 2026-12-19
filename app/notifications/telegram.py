@@ -40,6 +40,41 @@ def send_message(chat_id: int, text: str) -> bool:
         return False
 
 
+def set_telegram_webhook() -> bool:
+    """`TELEGRAM_WEBHOOK_URL` berilgan bo‘lsa Telegram Bot API’da webhook’ni ro‘yxatdan o‘tkazadi."""
+    webhook_url = settings.TELEGRAM_WEBHOOK_URL.strip()
+    if not webhook_url:
+        return False
+
+    if not settings.TELEGRAM_BOT_TOKEN or not settings.BOT_API_SECRET:
+        logger.warning(
+            "Telegram setWebhook skipped: TELEGRAM_BOT_TOKEN or BOT_API_SECRET is not configured"
+        )
+        return False
+
+    url = f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/setWebhook"
+    payload = {
+        "url": webhook_url,
+        "secret_token": settings.BOT_API_SECRET,
+        "allowed_updates": ["message"],
+    }
+    try:
+        response = httpx.post(url, json=payload, timeout=10.0)
+        response.raise_for_status()
+        logger.info("Telegram webhook registered: url=%s", webhook_url)
+        return True
+    except httpx.HTTPStatusError as exc:
+        logger.warning(
+            "Telegram setWebhook rejected: status=%s, body=%s",
+            exc.response.status_code,
+            exc.response.text,
+        )
+        return False
+    except (httpx.HTTPError, OSError, RuntimeError) as exc:
+        logger.warning("Telegram setWebhook failed: error_type=%s", type(exc).__name__)
+        return False
+
+
 def _load_appointment(db: Session, appointment_id: int) -> Appointment | None:
     """Xabarnoma uchun navbatni mijoz, slot va provider foydalanuvchisi bilan yuklaydi."""
     return db.scalar(

@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_USERNAME: str = ""
     BOT_API_SECRET: str = ""
     BACKEND_API_URL: str = "http://localhost:8000/api/v1"
+    TELEGRAM_WEBHOOK_URL: str = ""
 
     # Reminders
     REMINDER_MINUTES_BEFORE: int = 120

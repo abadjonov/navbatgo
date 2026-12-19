@@ -157,8 +157,9 @@ Barcha o‘zgaruvchilarning namunaviy shabloni [`.env.example`](.env.example) fa
 | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Vergul bilan ajratilgan ruxsat etilgan frontend domenlari |
 | `TELEGRAM_BOT_TOKEN` | `123456:ABC...` | BotFather’dan olingan bot tokeni |
 | `TELEGRAM_BOT_USERNAME` | `navbatGouzzbot` | Bot username’i (`@` siz, deep-link uchun) |
-| `BOT_API_SECRET` | *(32+ bayt tasodifiy)* | Bot ↔ Backend (`X-Bot-Secret`) maxfiy kaliti |
-| `BACKEND_API_URL` | `http://localhost:8000/api/v1` | Bot ulanadigan backend API manzili |
+| `BOT_API_SECRET` | *(32+ bayt tasodifiy)* | Bot ↔ Backend (`X-Bot-Secret`) va Telegram webhook (`secret_token`) maxfiy kaliti |
+| `BACKEND_API_URL` | `http://localhost:8000/api/v1` | Polling bot ulanadigan backend API manzili |
+| `TELEGRAM_WEBHOOK_URL` | *(ixtiyoriy, bo‘sh)* | Webhook rejimi uchun to‘liq HTTPS URL (`https://<domen>/api/v1/telegram/webhook`) |
 | `REMINDER_MINUTES_BEFORE` | `120` | T4 eslatma yuborish oynasi (uchrashuvdan necha daqiqa oldin) |
 
 ---
@@ -215,7 +216,8 @@ Barcha biznes endpointlari `/api/v1` prefiksi ostida joylashgan. To‘liq kirish
 | Method | Endpoint | Ruxsat | Tavsif |
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/telegram/link` | Login qilgan | Bir martalik token va `t.me/navbatGouzzbot?start=<token>` havolasi |
-| `POST` | `/api/v1/telegram/confirm` | Faqat bot (`X-Bot-Secret`) | `telegram_chat_id` ni bog‘lash va tokenni tozalash |
+| `POST` | `/api/v1/telegram/confirm` | Faqat bot (`X-Bot-Secret`) | `telegram_chat_id` ni bog‘lash va tokenni tozalash (polling rejimi) |
+| `POST` | `/api/v1/telegram/webhook` | Faqat Telegram (`X-Telegram-Bot-Api-Secret-Token`) | `/start <token>` ni to‘g‘ridan-to‘g‘ri backend’da qayta ishlash (webhook rejimi) |
 | `GET` | `/health` | Hamma | Server holatini tekshirish (`{"status": "ok"}`) |
 
 ### Yagona Pagination va Biznes Xato Formati
@@ -386,7 +388,9 @@ Test modullari:
   - Build Command: `pip install -r requirements.txt`
   - Start Command: `alembic upgrade head && gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 2 -b 0.0.0.0:$PORT`
   - `DEBUG=false`, `PYTHON_VERSION=3.12.13`, kuchli `JWT_SECRET_KEY` va `BOT_API_SECRET`.
-- **Background Worker (Bot):** `python -m bot.main` (`TELEGRAM_BOT_TOKEN`, `BOT_API_SECRET`, `BACKEND_API_URL=https://navbatgo.onrender.com/api/v1`).
+- **Telegram bot (2 rejimdan biri):**
+  - **Webhook rejimi (bepul Web Service’da alohida worker’siz):** Web Service’da `TELEGRAM_WEBHOOK_URL=https://navbatgo.onrender.com/api/v1/telegram/webhook` o‘rnatiladi; ilova ishga tushganda `setWebhook` avtomatik ro‘yxatdan o‘tkaziladi va `/start <token>` so‘rovlarini `POST /api/v1/telegram/webhook` qabul qiladi.
+  - **Polling rejimi (alohida Background Worker):** `python -m bot.main` (`TELEGRAM_BOT_TOKEN`, `BOT_API_SECRET`, `BACKEND_API_URL=https://navbatgo.onrender.com/api/v1`). *(Agar avval webhook yoqilgan bo‘lsa, polling’ga qaytishda `deleteWebhook` chaqiriladi.)*
 - **Cron Job (T4 eslatmalar):** Schedule `*/5 * * * *`, Command `python -m app.jobs.send_reminders`.
 
 ---

@@ -1,22 +1,23 @@
-"""Telegram hisobini bog‘lash (`/api/v1/telegram`) endpointlari (§15.2)."""
+"""Telegram hisobini bog‘lash (`/api/v1/telegram`) va webhook endpointlari (§15.2)."""
 
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.user import User
+from app.notifications import telegram as telegram_notifications
 from app.schemas.telegram import (
     TelegramConfirmRequest,
     TelegramConfirmResponse,
     TelegramLinkResponse,
+    TelegramWebhookUpdate,
 )
+from app.services import telegram_service
 
 router = APIRouter(prefix="/telegram", tags=["Telegram"])
 
@@ -70,22 +71,64 @@ def confirm_telegram_link(
             detail="Bot maxfiy kaliti noto‘g‘ri.",
         )
 
-    user = db.scalar(select(User).where(User.telegram_link_token == data.token))
-    if user is None:
+    result = telegram_service.link_account(db, token=data.token, chat_id=data.chat_id)
+    if result is telegram_service.TelegramLinkResult.TOKEN_NOT_FOUND:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Bog‘lash tokeni topilmadi.",
         )
-
-    user.telegram_chat_id = data.chat_id
-    user.telegram_link_token = None
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
+    if result is telegram_service.TelegramLinkResult.CHAT_ALREADY_LINKED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Bu Telegram hisobi boshqa foydalanuvchiga bog‘langan.",
-        ) from exc
+        )
+
+    return TelegramConfirmResponse(status="ok")
+
+
+@router.post(
+    "/webhook",
+    response_model=TelegramConfirmResponse,
+    summary="Telegram Bot API webhook (faqat Telegram serveri)",
+    description=(
+        "Telegram’dan keladigan `/start <token>` xabarlarini `X-Telegram-Bot-Api-Secret-Token` "
+        "orqali tekshirib hisobni bog‘laydi va javob yuboradi."
+    ),
+    responses={
+        403: {"description": "`X-Telegram-Bot-Api-Secret-Token` kaliti noto‘g‘ri yoki yuborilmagan."},
+    },
+)
+def telegram_webhook(
+    update: TelegramWebhookUpdate,
+    background_tasks: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
+    x_telegram_secret: Annotated[
+        str | None,
+        Header(alias="X-Telegram-Bot-Api-Secret-Token"),
+    ] = None,
+) -> TelegramConfirmResponse:
+    """Telegram webhook update’ini tekshirib `/start` buyrug‘ini qayta ishlaydi."""
+    if (
+        not settings.BOT_API_SECRET
+        or x_telegram_secret is None
+        or not secrets.compare_digest(x_telegram_secret, settings.BOT_API_SECRET)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Telegram webhook maxfiy kaliti noto‘g‘ri.",
+        )
+
+    if update.message is not None:
+        reply_text = telegram_service.handle_webhook_message(
+            db,
+            text=update.message.text,
+            chat_id=update.message.chat.id,
+        )
+        if reply_text is not None:
+            background_tasks.add_task(
+                telegram_notifications.send_message,
+                update.message.chat.id,
+                reply_text,
+            )
 
     return TelegramConfirmResponse(status="ok")

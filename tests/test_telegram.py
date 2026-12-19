@@ -33,8 +33,9 @@ from app.notifications.messages import (
 )
 from bot import api_client as bot_api_client
 
-# conftest.py dagi autouse fixture almashtirishidan oldin asl send_message havolasini saqlab qolamiz.
+# conftest.py dagi autouse fixture almashtirishidan oldin asl Telegram funksiyalarini saqlab qolamiz.
 _REAL_SEND_MESSAGE = telegram_notifications.send_message
+_REAL_SET_TELEGRAM_WEBHOOK = telegram_notifications.set_telegram_webhook
 
 
 def test_telegram_error_does_not_fail_booking(
@@ -517,3 +518,170 @@ def test_render_config_database_url_and_bot_settings_isolation() -> None:
         BACKEND_API_URL="https://navbatgo-api.onrender.com/api/v1",
     )
     assert isolated_bot.BACKEND_API_URL == "https://navbatgo-api.onrender.com/api/v1"
+
+
+def test_telegram_webhook_secret_and_start_deep_link_flow(
+    client: TestClient,
+    client_user: User,
+    provider_user: User,
+    auth_headers: Callable[[User], dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Webhook secret tekshiruvi, `/start <token>`, qayta ishlatish, band `chat_id` va boshqa update’lar."""
+    monkeypatch.setattr(settings, "BOT_API_SECRET", "webhook-secret-key")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "NavbatGoBot")
+
+    sent: list[tuple[int, str]] = []
+    monkeypatch.setattr(
+        telegram_notifications,
+        "send_message",
+        lambda chat_id, text: (sent.append((chat_id, text)), True)[1],
+    )
+
+    link_resp = client.post("/api/v1/telegram/link", headers=auth_headers(client_user))
+    assert link_resp.status_code == 200
+    token = link_resp.json()["link"].split("?start=", 1)[1]
+
+    # 1) Secret header yo‘q yoki noto‘g‘ri -> 403
+    no_secret = client.post(
+        "/api/v1/telegram/webhook",
+        json={"update_id": 1, "message": {"chat": {"id": 90001}, "text": f"/start {token}"}},
+    )
+    assert no_secret.status_code == 403
+
+    wrong_secret = client.post(
+        "/api/v1/telegram/webhook",
+        headers={"X-Telegram-Bot-Api-Secret-Token": "wrong-secret"},
+        json={"update_id": 2, "message": {"chat": {"id": 90001}, "text": f"/start {token}"}},
+    )
+    assert wrong_secret.status_code == 403
+    assert sent == []
+
+    webhook_headers = {"X-Telegram-Bot-Api-Secret-Token": "webhook-secret-key"}
+
+    # 2) To‘g‘ri secret + `/start <token>` -> hisob bog‘lanadi va javob yuboriladi
+    ok_resp = client.post(
+        "/api/v1/telegram/webhook",
+        headers=webhook_headers,
+        json={
+            "update_id": 3,
+            "message": {
+                "message_id": 10,
+                "chat": {"id": 90001, "type": "private"},
+                "text": f"/start {token}",
+            },
+        },
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json() == {"status": "ok"}
+    assert client.get("/api/v1/auth/me", headers=auth_headers(client_user)).json()["telegram_linked"] is True
+    assert len(sent) == 1
+    assert sent[-1][0] == 90001
+    assert "✅ Hisobingiz bog‘landi!" in sent[-1][1]
+
+    # 3) Qayta ishlatilgan token -> 200 (Telegram retry qilmasligi uchun), foydalanuvchiga ogohlantirish
+    reuse_resp = client.post(
+        "/api/v1/telegram/webhook",
+        headers=webhook_headers,
+        json={"update_id": 4, "message": {"chat": {"id": 90001}, "text": f"/start {token}"}},
+    )
+    assert reuse_resp.status_code == 200
+    assert len(sent) == 2
+    assert "❌ Bog‘lash havolasi yaroqsiz" in sent[-1][1]
+
+    # 4) Allaqachon band chat_id ni boshqa user tokeni bilan bog‘lashga urinish
+    provider_token = (
+        client.post("/api/v1/telegram/link", headers=auth_headers(provider_user))
+        .json()["link"]
+        .split("?start=", 1)[1]
+    )
+    conflict_resp = client.post(
+        "/api/v1/telegram/webhook",
+        headers=webhook_headers,
+        json={
+            "update_id": 5,
+            "message": {"chat": {"id": 90001}, "text": f"/start@NavbatGoBot {provider_token}"},
+        },
+    )
+    assert conflict_resp.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=auth_headers(provider_user)).json()["telegram_linked"] is False
+    assert len(sent) == 3
+    assert "allaqachon boshqa akkauntga bog‘langan" in sent[-1][1]
+
+    # 5) Oddiy `/start` (tokensiz) -> xush kelibsiz yo‘riqnomasi
+    plain_start = client.post(
+        "/api/v1/telegram/webhook",
+        headers=webhook_headers,
+        json={"update_id": 6, "message": {"chat": {"id": 90002}, "text": "/start"}},
+    )
+    assert plain_start.status_code == 200
+    assert len(sent) == 4
+    assert sent[-1][0] == 90002
+    assert "👋 NavbatGo botiga xush kelibsiz!" in sent[-1][1]
+
+    # 6) Boshqa matn yoki messagesiz update -> 200, xabar yuborilmaydi
+    assert (
+        client.post(
+            "/api/v1/telegram/webhook",
+            headers=webhook_headers,
+            json={"update_id": 7, "message": {"chat": {"id": 90002}, "text": "Salom"}},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/v1/telegram/webhook",
+            headers=webhook_headers,
+            json={"update_id": 8},
+        ).status_code
+        == 200
+    )
+    assert len(sent) == 4
+
+
+def test_set_telegram_webhook_handles_config_and_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`set_telegram_webhook` bo‘sh URL, yetishmayotgan kalit, muvaffaqiyat va tarmoq xatosini to‘g‘ri boshqaradi."""
+    called: list[tuple[str, dict[str, object]]] = []
+
+    class OkResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+    def fake_post(url: str, *, json: dict[str, object], timeout: float) -> OkResponse:
+        called.append((url, json))
+        return OkResponse()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    # 1) URL bo‘sh -> chaqirmaydi, False
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_URL", "")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "bot-token")
+    monkeypatch.setattr(settings, "BOT_API_SECRET", "bot-secret")
+    assert _REAL_SET_TELEGRAM_WEBHOOK() is False
+    assert called == []
+
+    # 2) Token yoki secret bo‘sh -> chaqirmaydi, False
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_URL", "https://navbatgo.onrender.com/api/v1/telegram/webhook")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "")
+    assert _REAL_SET_TELEGRAM_WEBHOOK() is False
+    assert called == []
+
+    # 3) To‘liq sozlangan -> setWebhook yuboriladi va True
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "bot-token")
+    assert _REAL_SET_TELEGRAM_WEBHOOK() is True
+    assert len(called) == 1
+    assert called[0][0] == "https://api.telegram.org/botbot-token/setWebhook"
+    assert called[0][1] == {
+        "url": "https://navbatgo.onrender.com/api/v1/telegram/webhook",
+        "secret_token": "bot-secret",
+        "allowed_updates": ["message"],
+    }
+
+    # 4) Tarmoq xatosi -> exception ko‘tarmasdan False qaytaradi
+    def failing_post(*args: object, **kwargs: object) -> None:
+        raise httpx.ConnectError("Telegram unreachable")
+
+    monkeypatch.setattr(httpx, "post", failing_post)
+    assert _REAL_SET_TELEGRAM_WEBHOOK() is False

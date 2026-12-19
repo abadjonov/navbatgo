@@ -1,5 +1,8 @@
 """NavbatGo FastAPI ilovasining kirish nuqtasi."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -11,6 +14,7 @@ from app.api.v1.provider import router as provider_router
 from app.api.v1.telegram import router as telegram_router
 from app.core.config import settings
 from app.core.exceptions import BusinessError
+from app.notifications import telegram as telegram_notifications
 
 OPENAPI_TAGS = [
     {
@@ -35,6 +39,14 @@ OPENAPI_TAGS = [
     },
 ]
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Ilova ishga tushganda sozlangan bo‘lsa Telegram webhook’ni ro‘yxatdan o‘tkazadi."""
+    telegram_notifications.set_telegram_webhook()
+    yield
+
+
 app = FastAPI(
     title=settings.APP_NAME,
     description=(
@@ -45,6 +57,7 @@ app = FastAPI(
     version="1.0.0",
     openapi_tags=OPENAPI_TAGS,
     debug=settings.DEBUG,
+    lifespan=lifespan,
 )
 
 app.add_middleware(
